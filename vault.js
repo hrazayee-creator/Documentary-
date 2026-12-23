@@ -151,6 +151,59 @@ export async function deleteItem(id) {
   await DB.deleteItem(id);
 }
 
+// ---------- اعضای خانواده و مدارک ----------
+
+async function saveEncryptedRow(store, value) {
+  if (!key) throw new Error('locked');
+  const id = value.id || crypto.randomUUID();
+  const bytes = enc.encode(JSON.stringify({ ...value, id, updated: Date.now() }));
+  const encrypted = await C.encryptBytes(key, bytes);
+  await DB.putRow(store, { id, ...encrypted });
+  return id;
+}
+
+async function listEncryptedRows(store) {
+  if (!key) throw new Error('locked');
+  const rows = await DB.allRows(store);
+  return Promise.all(rows.map(async (r) => ({ ...JSON.parse(dec.decode(await C.decryptBytes(key, r))), id: r.id })));
+}
+
+export async function listFamilies() { return listEncryptedRows('families'); }
+export async function saveFamily(person) {
+  const name = String(person.name || '').trim();
+  if (!name) throw new Error('name-required');
+  return saveEncryptedRow('families', { id: person.id, name, relation: person.relation || 'سایر', note: person.note || '' });
+}
+export async function deleteFamily(id) {
+  if (!key) throw new Error('locked');
+  const docs = await listDocuments(id);
+  for (const d of docs) await DB.deleteRow('documents', d.id);
+  await DB.deleteRow('families', id);
+}
+export async function listDocuments(familyId) {
+  const all = await listEncryptedRows('documents');
+  return all.filter((d) => d.familyId === familyId).map(({ data, ...meta }) => meta);
+}
+export async function saveDocument(familyId, file) {
+  if (!key) throw new Error('locked');
+  if (!file || !familyId) throw new Error('invalid-document');
+  if (file.size > 15 * 1024 * 1024) throw new Error('file-too-large');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const record = {
+    id: crypto.randomUUID(), familyId, name: file.name, type: file.type || 'application/octet-stream',
+    size: file.size, data: C.toB64(bytes), created: Date.now()
+  };
+  await saveEncryptedRow('documents', record);
+}
+export async function getDocument(id) {
+  const rows = await listEncryptedRows('documents');
+  return rows.find((d) => d.id === id) || null;
+}
+export async function deleteDocument(id) {
+  if (!key) throw new Error('locked');
+  await DB.deleteRow('documents', id);
+}
+
 // ---------- پشتیبان ----------
 
 // Uint8Array ها را برای JSON به base64 تبدیل می‌کند و برعکس.
@@ -171,7 +224,9 @@ const unpack = (v) => {
 export async function exportBackup() {
   const auth = await DB.kvGet('auth');
   const rows = await DB.allItems();
-  return JSON.stringify({ app: 'ganjineh', v: 1, at: new Date().toISOString(), auth: pack(auth), items: pack(rows) }, null, 1);
+  const families = await DB.allRows('families');
+  const documents = await DB.allRows('documents');
+  return JSON.stringify({ app: 'ganjineh', v: 2, at: new Date().toISOString(), auth: pack(auth), items: pack(rows), families: pack(families), documents: pack(documents) }, null, 1);
 }
 
 export async function importBackup(text) {
@@ -181,10 +236,13 @@ export async function importBackup(text) {
   } catch (_) {
     throw new Error('bad-file');
   }
-  if (!data || data.app !== 'ganjineh' || data.v !== 1) throw new Error('bad-file');
+  if (!data || data.app !== 'ganjineh' || ![1, 2].includes(data.v)) throw new Error('bad-file');
   const auth = unpack(data.auth);
   const rows = unpack(data.items);
   if (!auth || !auth.pinWrap?.ct || !auth.recWrap?.ct || !Array.isArray(rows)) throw new Error('bad-file');
-  await DB.replaceAll(auth, rows);
+  const families = data.v === 2 ? unpack(data.families || []) : [];
+  const documents = data.v === 2 ? unpack(data.documents || []) : [];
+  if (!Array.isArray(families) || !Array.isArray(documents)) throw new Error('bad-file');
+  await DB.replaceAll(auth, rows, families, documents);
   lock();
 }

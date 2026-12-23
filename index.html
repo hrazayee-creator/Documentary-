@@ -77,6 +77,7 @@
   <header class="top">
     <h1>گنجینه</h1>
     <div class="top-actions">
+      <button id="btn-family" class="ghost small">اعضای خانواده</button>
       <button id="btn-add" class="primary small">+ مورد جدید</button>
       <button id="btn-settings" class="ghost small">تنظیمات</button>
       <button id="btn-lock" class="ghost small">قفل</button>
@@ -95,6 +96,59 @@
 
 </main>
 
+<section id="v-family" class="screen" hidden>
+  <header class="top">
+    <h1>اعضای خانواده</h1>
+    <div class="top-actions">
+      <button id="family-back" class="ghost small">بازگشت</button>
+      <button id="family-add" class="primary small">+ عضو جدید</button>
+    </div>
+  </header>
+  <p class="hint">برای هر شخص یک پروفایل جدا بساز و مدارکش را در همان پروفایل نگه دار.</p>
+  <ul id="family-list" class="list"></ul>
+  <p id="family-empty" class="hint center">هنوز عضوی ثبت نشده است.</p>
+</section>
+
+<section id="v-profile" class="screen" hidden>
+  <header class="top">
+    <h1 id="profile-name">پروفایل عضو</h1>
+    <div class="top-actions">
+      <button id="profile-back" class="ghost small">اعضای خانواده</button>
+      <button id="profile-edit" class="ghost small">ویرایش</button>
+    </div>
+  </header>
+  <div class="card profile-card">
+    <div id="profile-relation" class="hint"></div>
+    <p id="profile-note" class="hint"></p>
+  </div>
+  <div class="section-heading"><h2>مدارک این شخص</h2><button id="document-add" class="primary small">+ افزودن مدرک</button></div>
+  <ul id="document-list" class="list"></ul>
+  <p id="document-empty" class="hint center">هنوز مدرکی برای این شخص ثبت نشده است.</p>
+</section>
+
+<dialog id="dlg-family">
+  <form id="family-form" class="dlg-body">
+    <h2 id="family-heading">عضو جدید</h2>
+    <label>نام و نام خانوادگی<input id="family-name" required maxlength="100"></label>
+    <label>نسبت خانوادگی<select id="family-relation"><option>همسر</option><option>فرزند</option><option>پدر</option><option>مادر</option><option>خواهر</option><option>برادر</option><option>سایر</option></select></label>
+    <label>یادداشت (اختیاری)<textarea id="family-note" rows="3" maxlength="1000"></textarea></label>
+    <p id="family-msg" class="msg"></p>
+    <div class="row"><button type="button" id="family-delete" class="danger" hidden>حذف عضو</button><span class="grow"></span><button type="button" id="family-cancel" class="ghost">انصراف</button><button type="submit" class="primary">ذخیره</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-document">
+  <form id="document-form" class="dlg-body">
+    <h2>افزودن مدرک</h2>
+    <label>عنوان مدرک<input id="document-title" required maxlength="100" placeholder="مثلاً شناسنامه، کارت ملی"></label>
+    <label>انتخاب فایل (عکس یا PDF)<input id="document-file" type="file" accept="image/*,.pdf,application/pdf" required></label>
+    <p class="hint">حداکثر حجم هر فایل ۱۵ مگابایت است. فایل‌ها پیش از ذخیره رمزنگاری می‌شوند.</p>
+    <p id="document-msg" class="msg"></p>
+    <div class="row"><span class="grow"></span><button type="button" id="document-cancel" class="ghost">انصراف</button><button type="submit" class="primary">ذخیره مدرک</button></div>
+  </form>
+</dialog>
+
+<input type="file" id="file-import" accept="application/json,.json" hidden>
 <dialog id="dlg-item">
   <form id="item-form" class="dlg-body">
     <h2 id="item-heading">مورد جدید</h2>
@@ -136,7 +190,7 @@
   </div>
 </dialog>
 
-<input type="file" id="file-import" accept="application/json,.json" hidden>
+
 <input type="file" id="file-welcome" accept="application/json,.json" hidden>
 <div id="toast" class="toast" hidden></div>
 

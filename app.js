@@ -8,6 +8,8 @@ const SOON_DAYS = 30;
 const LOCK_AFTER_MS = 60000;
 
 let items = [];
+let families = [];
+let currentFamily = null;
 let filter = 'all';
 let query = '';
 let pinMode = 'setup';   // setup | change
@@ -299,6 +301,98 @@ async function onItemDelete() {
   toast('حذف شد');
 }
 
+// ---------- اعضای خانواده و پروفایل مدارک ----------
+
+async function reloadFamilies() {
+  families = await V.listFamilies();
+  renderFamilies();
+}
+
+function renderFamilies() {
+  $('#family-list').innerHTML = families.map((p) => `
+    <li><button class="item family-item" data-id="${esc(p.id)}"><span><span class="t">${esc(p.name)}</span><div class="s">${esc(p.relation || 'سایر')}</div></span><span class="badge ok">مشاهده پروفایل ←</span></button></li>`).join('');
+  $('#family-empty').hidden = families.length > 0;
+}
+
+async function openFamilyArea() {
+  await reloadFamilies();
+  show('v-family');
+}
+
+async function openProfile(id) {
+  currentFamily = families.find((p) => p.id === id) || (await V.listFamilies()).find((p) => p.id === id);
+  if (!currentFamily) return toast('عضو موردنظر پیدا نشد');
+  $('#profile-name').textContent = currentFamily.name;
+  $('#profile-relation').textContent = 'نسبت: ' + (currentFamily.relation || 'سایر');
+  $('#profile-note').textContent = currentFamily.note || 'یادداشتی ثبت نشده است.';
+  await renderDocuments();
+  show('v-profile');
+}
+
+async function renderDocuments() {
+  const docs = await V.listDocuments(currentFamily.id);
+  $('#document-list').innerHTML = docs.map((d) => `
+    <li class="document-row"><div class="document-info"><strong>${esc(d.name)}</strong><small>${esc(d.type || 'فایل')} · ${fmtNum(Math.max(1, Math.round((d.size || 0) / 1024)))} کیلوبایت</small></div><div class="document-actions"><button class="ghost small" data-open-doc="${esc(d.id)}">باز کردن</button><button class="danger small" data-delete-doc="${esc(d.id)}">حذف</button></div></li>`).join('');
+  $('#document-empty').hidden = docs.length > 0;
+}
+
+function openFamilyForm(person = null) {
+  $('#family-heading').textContent = person ? 'ویرایش عضو خانواده' : 'افزودن عضو خانواده';
+  $('#family-name').value = person?.name || '';
+  $('#family-relation').value = person?.relation || 'سایر';
+  $('#family-note').value = person?.note || '';
+  $('#family-form').dataset.id = person?.id || '';
+  $('#family-delete').hidden = !person;
+  msg('#family-msg', '');
+  $('#dlg-family').showModal();
+}
+
+async function onFamilySubmit(e) {
+  e.preventDefault();
+  try {
+    const id = await V.saveFamily({ id: $('#family-form').dataset.id || undefined, name: $('#family-name').value.trim(), relation: $('#family-relation').value, note: $('#family-note').value.trim() });
+    $('#dlg-family').close();
+    await reloadFamilies();
+    if (currentFamily && currentFamily.id === id) await openProfile(id);
+    toast('پروفایل ذخیره شد');
+  } catch (err) { msg('#family-msg', err.message === 'name-required' ? 'نام شخص را وارد کن' : 'خطا در ذخیره: ' + err.message); }
+}
+
+async function onFamilyDelete() {
+  const id = $('#family-form').dataset.id;
+  if (!id || !confirm('با حذف این عضو، تمام مدارک داخل پروفایل او نیز حذف می‌شود. ادامه می‌دهی؟')) return;
+  await V.deleteFamily(id);
+  $('#dlg-family').close();
+  currentFamily = null;
+  await openFamilyArea();
+  toast('پروفایل و مدارک آن حذف شد');
+}
+
+async function onDocumentSubmit(e) {
+  e.preventDefault();
+  const file = $('#document-file').files[0];
+  if (!file) return msg('#document-msg', 'یک فایل انتخاب کن');
+  try {
+    await V.saveDocument(currentFamily.id, new File([file], $('#document-title').value.trim() || file.name, { type: file.type }));
+    $('#dlg-document').close();
+    $('#document-form').reset();
+    await renderDocuments();
+    toast('مدرک به پروفایل اضافه شد');
+  } catch (err) { msg('#document-msg', err.message === 'file-too-large' ? 'حجم فایل باید حداکثر ۱۵ مگابایت باشد' : 'خطا در ذخیره: ' + err.message); }
+}
+
+async function openStoredDocument(id) {
+  const d = await V.getDocument(id);
+  if (!d) return toast('فایل پیدا نشد');
+  const bytes = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0));
+  const blob = new Blob([bytes], { type: d.type || 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 // ---------- تنظیمات و پشتیبان ----------
 
 function openSettings() {
@@ -351,6 +445,24 @@ function bind() {
   $('#recover-back').onclick = () => showUnlock();
 
   $('#btn-add').onclick = () => openItem(null);
+  $('#btn-family').onclick = openFamilyArea;
+  $('#family-back').onclick = enterMain;
+  $('#family-add').onclick = () => openFamilyForm();
+  $('#family-list').onclick = (e) => { const b = e.target.closest('.family-item'); if (b) openProfile(b.dataset.id); };
+  $('#profile-back').onclick = openFamilyArea;
+  $('#profile-edit').onclick = () => openFamilyForm(currentFamily);
+  $('#family-form').onsubmit = onFamilySubmit;
+  $('#family-cancel').onclick = () => $('#dlg-family').close();
+  $('#family-delete').onclick = onFamilyDelete;
+  $('#document-add').onclick = () => { $('#document-form').reset(); msg('#document-msg', ''); $('#dlg-document').showModal(); };
+  $('#document-form').onsubmit = onDocumentSubmit;
+  $('#document-cancel').onclick = () => $('#dlg-document').close();
+  $('#document-list').onclick = async (e) => {
+    const open = e.target.closest('[data-open-doc]');
+    const del = e.target.closest('[data-delete-doc]');
+    if (open) await openStoredDocument(open.dataset.openDoc);
+    if (del && confirm('این مدرک حذف شود؟')) { await V.deleteDocument(del.dataset.deleteDoc); await renderDocuments(); toast('مدرک حذف شد'); }
+  };
   $('#btn-settings').onclick = openSettings;
   $('#btn-lock').onclick = () => { V.lock(); items = []; showUnlock(); };
   $('#search').oninput = (e) => { query = e.target.value; render(); };

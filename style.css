@@ -74,3 +74,14 @@ dialog .row{display:flex;gap:8px;align-items:center;margin-top:14px}
 dialog .row button{width:auto;margin:0}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0c2a44e6;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;z-index:50;max-width:90vw;text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.section-heading h2{margin:0}
+.profile-card{margin:12px 0;padding:16px}
+.document-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fffffff0;border:1px solid #e6f0f8;border-radius:16px;padding:12px}
+.document-info{min-width:0;display:grid;gap:5px}
+.document-info strong{overflow-wrap:anywhere}
+.document-info small{color:var(--mu);font-size:12px}
+.document-actions{display:flex;gap:6px;flex-shrink:0}
+.document-actions button{padding:7px 9px;font-size:13px}
+@media(max-width:390px){.document-row{align-items:flex-start;flex-direction:column}.document-actions{width:100%}.document-actions button{flex:1}}

@@ -1,6 +1,6 @@
 // لایهٔ ذخیره‌سازی روی IndexedDB. فقط داده‌های رمزنگاری‌شده و کلیدهای قفل‌شده ذخیره می‌شوند.
 const DB_NAME = 'ganjineh';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 function open() {
@@ -9,8 +9,10 @@ function open() {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        db.createObjectStore('kv');
-        db.createObjectStore('items', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('families')) db.createObjectStore('families', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('documents')) db.createObjectStore('documents', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -57,13 +59,33 @@ export async function deleteItem(id) {
   return txP(db, 'items', 'readwrite', (t) => t.objectStore('items').delete(id));
 }
 
-// جایگزینی کامل (برای وارد کردن پشتیبان) در یک تراکنش.
-export async function replaceAll(auth, rows) {
+
+export async function allRows(store) {
   const db = await open();
-  return txP(db, ['kv', 'items'], 'readwrite', (t) => {
+  return reqP(db.transaction(store).objectStore(store).getAll());
+}
+
+export async function putRow(store, rec) {
+  const db = await open();
+  return txP(db, store, 'readwrite', (t) => t.objectStore(store).put(rec));
+}
+
+export async function deleteRow(store, id) {
+  const db = await open();
+  return txP(db, store, 'readwrite', (t) => t.objectStore(store).delete(id));
+}
+
+// جایگزینی کامل (برای وارد کردن پشتیبان) در یک تراکنش.
+export async function replaceAll(auth, rows, families = [], documents = []) {
+  const db = await open();
+  return txP(db, ['kv', 'items', 'families', 'documents'], 'readwrite', (t) => {
     t.objectStore('kv').clear();
     t.objectStore('items').clear();
+    t.objectStore('families').clear();
+    t.objectStore('documents').clear();
     t.objectStore('kv').put(auth, 'auth');
     for (const r of rows) t.objectStore('items').put(r);
+    for (const r of families) t.objectStore('families').put(r);
+    for (const r of documents) t.objectStore('documents').put(r);
   });
 }
