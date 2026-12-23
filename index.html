@@ -6,16 +6,16 @@
 <meta name="theme-color" content="#2f7fd8">
 <title>گنجینه</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="app">
 
 <section id="v-welcome" class="screen" hidden>
   <div class="card center">
-    <img src="icons/icon.svg" alt="" class="logo">
+    <img src="icon.svg" alt="" class="logo">
     <h1>گنجینه</h1>
     <p class="hint">مدارک مهم‌ت را امن نگه می‌دارد. همه‌چیز فقط روی همین دستگاه و با رمز خودت رمزنگاری می‌شود.</p>
     <button id="btn-new" class="primary">ساخت گنجینهٔ جدید</button>
@@ -52,7 +52,7 @@
 
 <section id="v-unlock" class="screen" hidden>
   <div class="card center">
-    <img src="icons/icon.svg" alt="" class="logo small">
+    <img src="icon.svg" alt="" class="logo small">
     <h2>گنجینه قفل است</h2>
     <input id="unlock-input" class="pin" type="password" inputmode="none" autocomplete="off" maxlength="12">
     <div class="keypad" data-target="unlock-input"></div>
@@ -140,6 +140,6 @@
 <input type="file" id="file-welcome" accept="application/json,.json" hidden>
 <div id="toast" class="toast" hidden></div>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // نسخهٔ کش را با هر انتشار تغییر بده تا کاربران نسخهٔ جدید را بگیرند.
-const CACHE = 'ganjineh-v2';
+const CACHE = 'ganjineh-flat-v2';
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/vault.js',
-  './js/crypto.js', './js/db.js', './manifest.webmanifest',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
+  './', './index.html', './style.css', './app.js', './vault.js',
+  './crypto.js', './db.js', './manifest.webmanifest',
+  './icon.svg', './icon-192.png', './icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {
