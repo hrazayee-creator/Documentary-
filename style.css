@@ -142,3 +142,8 @@ body:has(dialog[open]){overflow:hidden}
 .document-date-label{display:block;color:var(--mu);font-size:12px}.converter-card .compact-label{line-height:1.7}#document-date-jalali{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}#dlg-share-document .row{display:flex;align-items:center;gap:8px}
 
 .jalali-date-fields{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:7px;direction:ltr}.jalali-date-fields input{text-align:center;min-width:0}
+
+/* رفع فضای خالی بالای پروفایل عضو در موبایل */
+#v-profile{min-height:0;height:auto;margin-top:0;padding-top:0;align-self:start}
+#v-profile>header{margin-top:0;padding-top:0}
+#v-profile .profile-card{margin-top:8px;min-height:0}

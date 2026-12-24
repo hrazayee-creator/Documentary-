@@ -51,6 +51,7 @@ function toast(text, ms = 2600) {
 function show(id) {
   for (const s of $$('.screen')) s.hidden = s.id !== id;
   window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo({top:0,left:0,behavior:'instant'}));
 }
 
 // ---------- تاریخ ----------
@@ -70,7 +71,19 @@ const jalaliFmt = new Intl.DateTimeFormat('en-US-u-ca-persian', { year:'numeric'
 function jalaliParts(date) { const p=jalaliFmt.formatToParts(date); return { year:+p.find(x=>x.type==='year').value, month:+p.find(x=>x.type==='month').value, day:+p.find(x=>x.type==='day').value }; }
 function jalaliKey(date) { const p=jalaliParts(date); return `${p.year}-${p.month}-${p.day}`; }
 function findJalaliMonthStart(year, month, around=new Date()) { const base=new Date(around); base.setHours(12,0,0,0); for(let i=-430;i<=430;i++){const d=new Date(base);d.setDate(base.getDate()+i);const p=jalaliParts(d);if(p.year===year&&p.month===month&&p.day===1)return d;} return new Date(); }
-function findJalaliDate(year,month,day,around=new Date()) { const start=findJalaliMonthStart(year,month,around);const d=new Date(start);d.setDate(d.getDate()+day-1);const p=jalaliParts(d);return p.year===year&&p.month===month&&p.day===day?d:null; }
+function findJalaliDate(year,month,day,around=null) {
+  year=Number(year); month=Number(month); day=Number(day);
+  if(!Number.isInteger(year)||year<1||year>3000||!Number.isInteger(month)||month<1||month>12||!Number.isInteger(day)||day<1||day>31)return null;
+  // هر سال شمسی نزدیک ۲۱ مارسِ سال میلادیِ year+621 آغاز می‌شود؛
+  // جست‌وجو را نزدیک همان سال انجام می‌دهیم تا تاریخ‌های قدیمی هم درست تبدیل شوند.
+  const anchor=around||new Date(year+621,2,21,12,0,0,0);
+  const start=findJalaliMonthStart(year,month,anchor);
+  const p0=jalaliParts(start);
+  if(p0.year!==year||p0.month!==month||p0.day!==1)return null;
+  const d=new Date(start);d.setDate(d.getDate()+day-1);
+  const p=jalaliParts(d);
+  return p.year===year&&p.month===month&&p.day===day?d:null;
+}
 function isoLocal(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function parseJalaliInput(value){const raw=toLatin(value).trim().replace(/[.\-]/g,'/');const m=raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return null;const y=+m[1],mo=+m[2],d=+m[3];if(mo<1||mo>12||d<1||d>(mo<=6?31:mo<=11?30:30))return null;const date=findJalaliDate(y,mo,d);return date?isoLocal(date):null;}
 function jalaliInputFromISO(iso){if(!iso)return '';const p=jalaliParts(dayOf(iso));return `${p.year}/${String(p.month).padStart(2,'0')}/${String(p.day).padStart(2,'0')}`;}
@@ -82,8 +95,20 @@ function renderDashboard(){startClock();renderCalendar();renderHomeMonths();$('#
 function renderHomeMonthDialog(){const [y,m]=selectedHomeMonth.split('-').map(Number);$('#home-month-heading').textContent=`پرداخت‌های ${JALALI_MONTHS[m-1]} ${fmtNum(y)}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===selectedHomeMonth);$('#home-month-summary').textContent=rec.length?`${fmtNum(rec.filter(x=>x.status==='paid').length)} پرداخت‌شده از ${fmtNum(rec.length)} مورد`:'هنوز پرداختی برای این ماه ثبت نشده است.';$('#home-month-records').innerHTML=rec.map(x=>`<div class="home-record"><div><strong>${esc(PAYMENT_TYPES[x.paymentType]||x.title)}</strong><small>${esc(formatThousands(x.amount||'—'))} تومان · ${x.status==='paid'?'پرداخت شده':'پرداخت نشده'}</small></div><div class="home-record-actions"><button class="ghost small" data-home-edit="${esc(x.id)}">ویرایش</button>${x.fileData?`<button class="ghost small" data-home-file="${esc(x.id)}">فایل</button>`:''}<button class="danger small" data-home-delete="${esc(x.id)}">حذف</button></div></div>`).join('');}
 function openHomePayment(rec=null){$('#home-payment-form').reset();$('#home-payment-form').dataset.id=rec?.id||'';$('#home-payment-heading').textContent=rec?'ویرایش پرداخت':'ثبت هزینه ماهانه';$('#home-payment-type').value=rec?.paymentType||'rent';$('#home-payment-amount').value=formatThousands(rec?.amount||'');$('#home-payment-status').value=rec?.status||'unpaid';$('#home-payment-date').value=rec?.date||'';$('#home-payment-note').value=rec?.note||'';$('#home-payment-file').value='';msg('#home-payment-msg','');$('#dlg-home-payment').showModal();}
 async function saveHomePayment(e){e.preventDefault();const type=$('#home-payment-type').value,amount=rawDigits($('#home-payment-amount').value);if(!amount)return msg('#home-payment-msg','مبلغ را وارد کن');const file=$('#home-payment-file').files[0];if(file&&file.size>15*1024*1024)return msg('#home-payment-msg','حجم فایل باید کمتر از ۱۵ مگابایت باشد');let fileData=null,fileType='',fileName='';if(file){fileData=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});fileType=file.type;fileName=file.name;}const id=$('#home-payment-form').dataset.id||undefined;const prev=id?items.find(x=>x.id===id):null;await V.saveItem({id,kind:'home-payment',month:selectedHomeMonth,paymentType:type,title:PAYMENT_TYPES[type],category:'پرداخت خانه',amount,status:$('#home-payment-status').value,date:$('#home-payment-date').value,note:$('#home-payment-note').value.trim(),fileData:fileData??prev?.fileData??null,fileType:fileType||prev?.fileType||'',fileName:fileName||prev?.fileName||''});$('#dlg-home-payment').close();await reloadItems();renderHomeMonthDialog();toast('پرداخت ذخیره شد');}
-function updateDateConverter(){const val=$('#convert-gregorian').value;if(!val){$('#convert-jalali').textContent='--';return;}const d=dayOf(val);$('#convert-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);}
-function convertJalaliToGregorian(){const y=+toLatin($('#convert-jy').value),m=+toLatin($('#convert-jm').value),d=+toLatin($('#convert-jd').value);const date=findJalaliDate(y,m,d);$('#convert-greg-result').textContent=date?`میلادی: ${new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(date)} (${isoLocal(date)})`:'تاریخ شمسی معتبر نیست.';}
+function updateDateConverter(){
+  const val=$('#convert-gregorian').value;
+  if(!val){$('#convert-jalali').textContent='--';return;}
+  const m=val.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  if(!m){$('#convert-jalali').textContent='تاریخ میلادی معتبر نیست.';return;}
+  const d=new Date(+m[1],+m[2]-1,+m[3],12,0,0,0);
+  if(d.getFullYear()!==+m[1]||d.getMonth()!==+m[2]-1||d.getDate()!==+m[3]){$('#convert-jalali').textContent='تاریخ میلادی معتبر نیست.';return;}
+  $('#convert-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);
+}
+function convertJalaliToGregorian(){
+  const y=+toLatin($('#convert-jy').value),m=+toLatin($('#convert-jm').value),d=+toLatin($('#convert-jd').value);
+  const date=findJalaliDate(y,m,d);
+  $('#convert-greg-result').textContent=date?`میلادی: ${new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(date)} (${isoLocal(date)})`:'تاریخ شمسی معتبر نیست.';
+}
 
 
 function badge(iso) {
@@ -484,17 +509,18 @@ async function shareStoredDocument(id) {
 async function confirmShareDocument() {
   if (!pendingShareFile) return toast('فایلی برای ارسال آماده نیست');
   const file = pendingShareFile;
-  if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({files:[file]}))) {
+  if (typeof navigator.share === 'function') {
+    // فراخوانی Web Share در همان کلیک کاربر انجام می‌شود تا مجوز اشتراک‌گذاری اندروید از دست نرود.
     try {
-      const sharePromise = navigator.share({files:[file], title:file.name});
+      const sharePromise = navigator.share({files:[file], title:file.name, text:'مدرک پیوست‌شده از گنجینه'});
       $('#dlg-share-document').close();
       await sharePromise;
-      toast('اشتراک‌گذاری انجام شد');
+      toast('پنجره اشتراک‌گذاری باز شد؛ واتساپ، پیامک یا برنامه مقصد را انتخاب کن.');
     } catch (err) {
       if (err?.name !== 'AbortError') {
         const id=pendingShareDocumentId;
         if(id) await downloadStoredDocument(id);
-        toast('اشتراک‌گذاری مستقیم انجام نشد؛ فایل در گوشی ذخیره شد تا آن را در پیام‌رسان پیوست کنی.');
+        toast('مرورگر ارسال مستقیم فایل را نپذیرفت؛ فایل ذخیره شد تا از بخش پیوست پیام‌رسان انتخابش کنی.');
       }
     } finally { pendingShareFile = null; pendingShareDocumentId = null; }
   } else {
@@ -502,7 +528,7 @@ async function confirmShareDocument() {
     $('#dlg-share-document').close();
     pendingShareFile = null; pendingShareDocumentId = null;
     if(id) await downloadStoredDocument(id);
-    toast('ارسال مستقیم پشتیبانی نمی‌شود؛ فایل در گوشی ذخیره شد تا آن را در پیام‌رسان پیوست کنی.');
+    toast('این مرورگر اشتراک‌گذاری مستقیم فایل را پشتیبانی نمی‌کند؛ فایل در گوشی ذخیره شد.');
   }
 }
 async function editStoredDocument(id) {
@@ -577,7 +603,9 @@ function bind() {
   $('#cal-next').onclick=()=>{const p=jalaliParts(calendarDate);let y=p.year,m=p.month+1;if(m>12){m=1;y++;}calendarDate=findJalaliMonthStart(y,m,calendarDate);renderCalendar();};
   $('#cal-today').onclick=()=>{calendarDate=new Date();renderCalendar();};
   $('#calendar-days').onclick=(e)=>{const b=e.target.closest('[data-date]');if(!b)return;const d=dayOf(b.dataset.date),key=jalaliKey(d),holiday=OFFICIAL_HOLIDAYS_1405[key];$('#calendar-event').textContent=`${new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long'}).format(d)}${holiday?' · تعطیل رسمی: '+holiday:''}${d.getDay()===5?' · جمعه':''}`;};
-  $('#convert-gregorian').onchange=updateDateConverter;$('#convert-to-greg').onclick=convertJalaliToGregorian;
+  $('#convert-gregorian').addEventListener('input',updateDateConverter);$('#convert-gregorian').addEventListener('change',updateDateConverter);
+  $('#convert-to-greg').onclick=convertJalaliToGregorian;
+  for(const id of ['#convert-jy','#convert-jm','#convert-jd']) $(id).addEventListener('input',e=>{e.target.value=toLatin(e.target.value).replace(/\\D/g,'').slice(0,id.endsWith('jy')?4:2);});
   $('#home-payment-amount').addEventListener('input',e=>{const el=e.target;const pos=el.selectionStart;const before=el.value.slice(0,pos);const formatted=formatThousands(el.value);el.value=formatted;try{el.setSelectionRange(formatted.length,formatted.length);}catch(_){}});
   $('#home-months').onclick=(e)=>{const b=e.target.closest('[data-home-month]');if(!b)return;selectedHomeMonth=b.dataset.homeMonth;renderHomeMonthDialog();$('#dlg-home-month').showModal();};
   $('#home-month-close').onclick=()=>$('#dlg-home-month').close();$('#home-add-payment').onclick=()=>openHomePayment();$('#home-payment-form').onsubmit=saveHomePayment;$('#home-payment-cancel').onclick=()=>$('#dlg-home-payment').close();
