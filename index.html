@@ -103,19 +103,11 @@
     <button id="home-lease-docs" class="ghost small">مدارک قرارداد و اجاره</button>
   </section>
   <div id="banner" class="banner" hidden></div>
-  <section class="records-section"><div class="section-heading"><h2>مدارک و موارد ثبت‌شده</h2></div>
-  <div class="chips" id="chips">
-    <button class="chip on" data-f="all">همه</button>
-    <button class="chip" data-f="soon">نزدیک انقضا</button>
-    <button class="chip" data-f="expired">منقضی شده</button>
-  </div>
-  <ul id="list" class="list"></ul>
-  <p id="empty" class="hint center" hidden>موردی پیدا نشد.</p></section>
   <section class="dash-card converter-card">
     <div class="dash-card-head"><div><div class="dash-kicker">ابزار تاریخ</div><h2>تبدیل تاریخ</h2></div><span class="dash-icon">⇄</span></div>
-    <label class="compact-label">تاریخ میلادی<input id="convert-gregorian" type="date"></label>
+    <label class="compact-label">میلادی به شمسی — تاریخ میلادی را انتخاب کن<input id="convert-gregorian" type="date"></label>
     <div class="convert-result"><span>معادل شمسی</span><strong id="convert-jalali">--</strong></div>
-    <div class="jalali-convert-row"><input id="convert-jy" inputmode="numeric" placeholder="سال" maxlength="4"><input id="convert-jm" inputmode="numeric" placeholder="ماه" maxlength="2"><input id="convert-jd" inputmode="numeric" placeholder="روز" maxlength="2"><button id="convert-to-greg" class="ghost small">تبدیل</button></div>
+    <div class="dash-kicker" style="margin-top:14px">شمسی به میلادی — تاریخ شمسی را وارد کن</div><div class="jalali-convert-row"><input id="convert-jy" inputmode="numeric" placeholder="سال" maxlength="4"><input id="convert-jm" inputmode="numeric" placeholder="ماه" maxlength="2"><input id="convert-jd" inputmode="numeric" placeholder="روز" maxlength="2"><button id="convert-to-greg" class="ghost small">تبدیل</button></div>
     <div id="convert-greg-result" class="hint"></div>
   </section>
 </section>
@@ -180,6 +172,8 @@
     <h2>افزودن مدرک</h2>
     <label>نوع مدرک<select id="document-category"><option>کارت ملی</option><option>شناسنامه</option><option>گذرنامه</option><option>گواهینامه</option><option>بیمه</option><option>مدرک تحصیلی</option><option>مدارک پزشکی</option><option>قرارداد</option><option>عکس</option><option>سایر</option></select></label>
     <label>عنوان مدرک<input id="document-title" required maxlength="100" placeholder="مثلاً کارت ملی - روی کارت"></label>
+    <label>تاریخ مدرک (شمسی)</label><div class="jalali-date-fields"><input id="document-jy" inputmode="numeric" dir="ltr" placeholder="سال" maxlength="4"><input id="document-jm" inputmode="numeric" dir="ltr" placeholder="ماه" maxlength="2"><input id="document-jd" inputmode="numeric" dir="ltr" placeholder="روز" maxlength="2"></div>
+    <p class="hint">تاریخ را با تقویم شمسی وارد کن؛ نمونه: ۱۴۰۵ / ۰۱ / ۰۱.</p>
     <label>انتخاب فایل (عکس یا PDF)<input id="document-file" type="file" accept="image/*,.pdf,application/pdf" required></label>
     <div id="document-image-preview-wrap" class="document-image-preview-wrap" hidden><img id="document-image-preview" alt="پیش‌نمایش تصویر مدرک"></div><p class="hint">حداکثر حجم هر فایل ۱۵ مگابایت است. فایل‌ها پیش از ذخیره رمزنگاری می‌شوند.</p>
     <p id="document-msg" class="msg"></p>
@@ -190,6 +184,7 @@
 <dialog id="dlg-home-month"><div class="dlg-body"><h2 id="home-month-heading">پرداخت‌های ماه</h2><p id="home-month-summary" class="hint"></p><div id="home-month-records" class="home-month-records"></div><div class="row"><button id="home-add-payment" class="primary">+ ثبت پرداخت</button><span class="grow"></span><button id="home-month-close" class="ghost">بستن</button></div></div></dialog>
 <dialog id="dlg-home-payment"><form id="home-payment-form" class="dlg-body"><h2 id="home-payment-heading">ثبت هزینه ماهانه</h2><label>نوع پرداخت<select id="home-payment-type"><option value="rent">کرایه خانه</option><option value="electricity">قبض برق</option><option value="water">قبض آب</option><option value="gas">قبض گاز</option></select></label><label>مبلغ (تومان)<input id="home-payment-amount" inputmode="numeric" required placeholder="مثلاً ۳۵۰۰۰۰۰"></label><label>وضعیت پرداخت<select id="home-payment-status"><option value="unpaid">پرداخت نشده</option><option value="paid">پرداخت شده</option></select></label><label>تاریخ پرداخت / سررسید<input id="home-payment-date" type="date"></label><label>شناسه قبض یا توضیحات<textarea id="home-payment-note" rows="2"></textarea></label><label>تصویر رسید یا فایل (اختیاری)<input id="home-payment-file" type="file" accept="image/*,.pdf,application/pdf"></label><p class="hint">فایل رسید همراه اطلاعات پرداخت، رمزنگاری‌شده روی همین دستگاه ذخیره می‌شود.</p><p id="home-payment-msg" class="msg"></p><div class="row"><button type="button" id="home-payment-cancel" class="ghost">انصراف</button><span class="grow"></span><button type="submit" class="primary">ذخیره</button></div></form></dialog>
 <dialog id="dlg-lease-docs"><div class="dlg-body"><h2>مدارک قرارداد و اجاره</h2><label>عنوان مدرک<input id="lease-title" placeholder="مثلاً قرارداد اجاره ۱۴۰۵"></label><label>فایل قرارداد یا رسید<input id="lease-file" type="file" accept="image/*,.pdf,application/pdf"></label><button id="lease-save" class="primary">افزودن مدرک</button><div id="lease-list" class="home-month-records"></div><div class="row"><span class="grow"></span><button id="lease-close" class="ghost">بستن</button></div></div></dialog>
+<dialog id="dlg-share-document"><div class="dlg-body"><h2>اشتراک‌گذاری مدرک</h2><p class="hint">برای باز شدن پنجره اشتراک‌گذاری گوشی، دکمه زیر را لمس کن.</p><div class="row"><button type="button" id="share-document-cancel" class="ghost">انصراف</button><span class="grow"></span><button type="button" id="share-document-confirm" class="primary">ارسال فایل</button></div><p id="share-document-msg" class="msg"></p></div></dialog>
 <input type="file" id="file-import" accept="application/json,.json" hidden>
 <dialog id="dlg-item">
   <form id="item-form" class="dlg-body">
@@ -220,7 +215,9 @@
   <div class="dlg-body">
     <h2>تنظیمات</h2>
     <button id="st-pin" class="ghost wide">تغییر رمز</button>
-    <button id="st-biometric" class="ghost wide">فعال‌سازی ورود با اثر انگشت این دستگاه</button>
+    <button id="st-install" class="primary wide">نصب برنامه روی صفحه گوشی</button>
+    <p id="install-status" class="hint">برای نصب، از این گزینه استفاده کن.</p>
+    <button id="st-biometric" class="ghost wide">تعریف / فعال‌سازی اثر انگشت این دستگاه</button>
     <button id="st-rec" class="ghost wide">ساخت کد بازیابی جدید</button>
     <button id="st-export" class="ghost wide">ذخیرهٔ پشتیبان (فایل)</button>
     <button id="st-import" class="ghost wide">بازیابی از فایل پشتیبان</button>

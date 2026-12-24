@@ -22,6 +22,9 @@ let welcomeMsgAfterImport = '';
 let calendarDate = new Date();
 let selectedHomeMonth = null;
 let clockTimer = null;
+let deferredInstallPrompt = null;
+let pendingShareFile = null;
+let pendingShareDocumentId = null;
 const JALALI_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const PAYMENT_TYPES = { rent:'کرایه خانه', electricity:'قبض برق', water:'قبض آب', gas:'قبض گاز' };
 const OFFICIAL_HOLIDAYS_1405 = {
@@ -69,6 +72,8 @@ function jalaliKey(date) { const p=jalaliParts(date); return `${p.year}-${p.mont
 function findJalaliMonthStart(year, month, around=new Date()) { const base=new Date(around); base.setHours(12,0,0,0); for(let i=-430;i<=430;i++){const d=new Date(base);d.setDate(base.getDate()+i);const p=jalaliParts(d);if(p.year===year&&p.month===month&&p.day===1)return d;} return new Date(); }
 function findJalaliDate(year,month,day,around=new Date()) { const start=findJalaliMonthStart(year,month,around);const d=new Date(start);d.setDate(d.getDate()+day-1);const p=jalaliParts(d);return p.year===year&&p.month===month&&p.day===day?d:null; }
 function isoLocal(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function parseJalaliInput(value){const raw=toLatin(value).trim().replace(/[.\-]/g,'/');const m=raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return null;const y=+m[1],mo=+m[2],d=+m[3];if(mo<1||mo>12||d<1||d>(mo<=6?31:mo<=11?30:30))return null;const date=findJalaliDate(y,mo,d);return date?isoLocal(date):null;}
+function jalaliInputFromISO(iso){if(!iso)return '';const p=jalaliParts(dayOf(iso));return `${p.year}/${String(p.month).padStart(2,'0')}/${String(p.day).padStart(2,'0')}`;}
 function startClock(){const tick=()=>{const n=new Date();$('#live-clock').textContent=new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(n);$('#today-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(n);$('#today-gregorian').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(n);};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000);}
 function renderCalendar(){const p=jalaliParts(calendarDate);$('#calendar-title').textContent=`${JALALI_MONTHS[p.month-1]} ${fmtNum(p.year)}`;const first=findJalaliMonthStart(p.year,p.month,calendarDate);const offset=(first.getDay()+1)%7;const cells=[];for(let i=0;i<42;i++){const d=new Date(first);d.setDate(first.getDate()+i-offset);const jp=jalaliParts(d);const same=jp.year===p.year&&jp.month===p.month;const key=jalaliKey(d);const holiday=OFFICIAL_HOLIDAYS_1405[key];const friday=d.getDay()===5;const today=isoLocal(d)===isoLocal(new Date());cells.push(`<button class="calendar-day ${same?'':'muted'} ${holiday?'holiday':''} ${friday?'friday':''} ${today?'today':''}" data-date="${isoLocal(d)}" ${same?'':'disabled'} title="${esc(holiday||'')}">${fmtNum(jp.day)}</button>`);}$('#calendar-days').innerHTML=cells.join('');$('#calendar-event').textContent='برای دیدن مناسبت، یک روز را انتخاب کن.';}
 function renderHomeMonths(){const p=jalaliParts(new Date());const year=p.year;$('#home-year-label').textContent=`سال ${fmtNum(year)}`;$('#home-months').innerHTML=JALALI_MONTHS.map((m,i)=>{const key=`${year}-${i+1}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===key);const total=rec.length;const paid=rec.filter(x=>x.status==='paid').length;const state=total>0&&paid===total?'paid':'unpaid';const label=total===0?'پرداخت نشده':paid===total?'همه پرداخت‌ها انجام شد':`${fmtNum(paid)} از ${fmtNum(total)} پرداخت`;return `<button class="home-month ${state}" data-home-month="${key}"><strong>${m}</strong><small>${label}</small><i>${state==='paid'?'✓':'!'}</i></button>`;}).join('');const yearRows=items.filter(x=>x.kind==='home-payment'&&x.month.startsWith(`${year}-`));$('#home-paid-count').textContent=fmtNum(yearRows.filter(x=>x.status==='paid').length);$('#home-unpaid-count').textContent=fmtNum(yearRows.filter(x=>x.status!=='paid').length);}
@@ -77,8 +82,8 @@ function renderDashboard(){startClock();renderCalendar();renderHomeMonths();$('#
 function renderHomeMonthDialog(){const [y,m]=selectedHomeMonth.split('-').map(Number);$('#home-month-heading').textContent=`پرداخت‌های ${JALALI_MONTHS[m-1]} ${fmtNum(y)}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===selectedHomeMonth);$('#home-month-summary').textContent=rec.length?`${fmtNum(rec.filter(x=>x.status==='paid').length)} پرداخت‌شده از ${fmtNum(rec.length)} مورد`:'هنوز پرداختی برای این ماه ثبت نشده است.';$('#home-month-records').innerHTML=rec.map(x=>`<div class="home-record"><div><strong>${esc(PAYMENT_TYPES[x.paymentType]||x.title)}</strong><small>${esc(formatThousands(x.amount||'—'))} تومان · ${x.status==='paid'?'پرداخت شده':'پرداخت نشده'}</small></div><div class="home-record-actions"><button class="ghost small" data-home-edit="${esc(x.id)}">ویرایش</button>${x.fileData?`<button class="ghost small" data-home-file="${esc(x.id)}">فایل</button>`:''}<button class="danger small" data-home-delete="${esc(x.id)}">حذف</button></div></div>`).join('');}
 function openHomePayment(rec=null){$('#home-payment-form').reset();$('#home-payment-form').dataset.id=rec?.id||'';$('#home-payment-heading').textContent=rec?'ویرایش پرداخت':'ثبت هزینه ماهانه';$('#home-payment-type').value=rec?.paymentType||'rent';$('#home-payment-amount').value=formatThousands(rec?.amount||'');$('#home-payment-status').value=rec?.status||'unpaid';$('#home-payment-date').value=rec?.date||'';$('#home-payment-note').value=rec?.note||'';$('#home-payment-file').value='';msg('#home-payment-msg','');$('#dlg-home-payment').showModal();}
 async function saveHomePayment(e){e.preventDefault();const type=$('#home-payment-type').value,amount=rawDigits($('#home-payment-amount').value);if(!amount)return msg('#home-payment-msg','مبلغ را وارد کن');const file=$('#home-payment-file').files[0];if(file&&file.size>15*1024*1024)return msg('#home-payment-msg','حجم فایل باید کمتر از ۱۵ مگابایت باشد');let fileData=null,fileType='',fileName='';if(file){fileData=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});fileType=file.type;fileName=file.name;}const id=$('#home-payment-form').dataset.id||undefined;const prev=id?items.find(x=>x.id===id):null;await V.saveItem({id,kind:'home-payment',month:selectedHomeMonth,paymentType:type,title:PAYMENT_TYPES[type],category:'پرداخت خانه',amount,status:$('#home-payment-status').value,date:$('#home-payment-date').value,note:$('#home-payment-note').value.trim(),fileData:fileData??prev?.fileData??null,fileType:fileType||prev?.fileType||'',fileName:fileName||prev?.fileName||''});$('#dlg-home-payment').close();await reloadItems();renderHomeMonthDialog();toast('پرداخت ذخیره شد');}
-function updateDateConverter(){const val=$('#convert-gregorian').value;if(!val)return;const d=dayOf(val);$('#convert-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);}
-function convertJalaliToGregorian(){const y=+toLatin($('#convert-jy').value),m=+toLatin($('#convert-jm').value),d=+toLatin($('#convert-jd').value);const date=findJalaliDate(y,m,d);$('#convert-greg-result').textContent=date?`میلادی: ${new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(date)}`:'تاریخ شمسی معتبر نیست.';}
+function updateDateConverter(){const val=$('#convert-gregorian').value;if(!val){$('#convert-jalali').textContent='--';return;}const d=dayOf(val);$('#convert-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);}
+function convertJalaliToGregorian(){const y=+toLatin($('#convert-jy').value),m=+toLatin($('#convert-jm').value),d=+toLatin($('#convert-jd').value);const date=findJalaliDate(y,m,d);$('#convert-greg-result').textContent=date?`میلادی: ${new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(date)} (${isoLocal(date)})`:'تاریخ شمسی معتبر نیست.';}
 
 
 function badge(iso) {
@@ -269,7 +274,7 @@ function render() {
       return a.expiry.localeCompare(b.expiry);
     });
 
-  $('#list').innerHTML = list.map((it) => `
+  if ($('#list')) $('#list').innerHTML = list.map((it) => `
     <li><button class="item" data-id="${esc(it.id)}">
       <span>
         <span class="t">${esc(it.title)}</span>
@@ -277,7 +282,7 @@ function render() {
       </span>
       ${badge(it.expiry)}
     </button></li>`).join('');
-  $('#empty').hidden = list.length > 0;
+  if ($('#empty')) $('#empty').hidden = list.length > 0;
 
   const soon = items.filter((it) => it.expiry && daysLeft(it.expiry) <= SOON_DAYS).length;
   const banner = $('#banner');
@@ -372,7 +377,7 @@ async function renderDocuments() {
   const docs = await V.listDocuments(currentFamily.id);
   const fullDocs = await Promise.all(docs.map((d) => V.getDocument(d.id)));
   $('#document-list').innerHTML = fullDocs.filter(Boolean).map((d) => `
-    <li class="document-card"><div class="document-card-head"><span class="document-type-pill">${esc(d.category || 'سایر')}</span><small>${fmtNum(Math.max(1, Math.round((d.size || 0) / 1024)))} کیلوبایت</small></div>${(d.type || '').startsWith('image/') ? `<img class="document-thumb" src="data:${esc(d.type)};base64,${d.data}" alt="تصویر ${esc(d.name)}">` : `<div class="document-file-icon">PDF / FILE</div>`}<strong>${esc(d.name)}</strong><div class="document-card-actions"><button class="ghost small" data-open-doc="${esc(d.id)}">مشاهده</button><button class="ghost small" data-edit-doc="${esc(d.id)}">ویرایش</button><button class="ghost small" data-save-doc="${esc(d.id)}">ذخیره در گوشی</button><button class="ghost small" data-share-doc="${esc(d.id)}">اشتراک‌گذاری</button><button class="danger small" data-delete-doc="${esc(d.id)}">حذف</button></div></li>`).join('');
+    <li class="document-card"><div class="document-card-head"><span class="document-type-pill">${esc(d.category || 'سایر')}</span><small>${fmtNum(Math.max(1, Math.round((d.size || 0) / 1024)))} کیلوبایت</small></div>${(d.type || '').startsWith('image/') ? `<img class="document-thumb" src="data:${esc(d.type)};base64,${d.data}" alt="تصویر ${esc(d.name)}">` : `<div class="document-file-icon">PDF / FILE</div>`}<strong>${esc(d.name)}</strong>${d.documentDate?`<small class="document-date-label">تاریخ مدرک: ${esc(jalaliInputFromISO(d.documentDate))}</small>`:''}<div class="document-card-actions"><button class="ghost small" data-open-doc="${esc(d.id)}">مشاهده</button><button class="ghost small" data-edit-doc="${esc(d.id)}">ویرایش</button><button class="ghost small" data-save-doc="${esc(d.id)}">ذخیره در گوشی</button><button class="ghost small" data-share-doc="${esc(d.id)}">اشتراک‌گذاری</button><button class="danger small" data-delete-doc="${esc(d.id)}">حذف</button></div></li>`).join('');
   $('#document-empty').hidden = docs.length > 0;
 }
 
@@ -418,7 +423,11 @@ async function onDocumentSubmit(e) {
   try {
     const namedFile = new File([file], $('#document-title').value.trim() || file.name, { type: file.type });
     namedFile.category = $('#document-category').value;
-    await V.saveDocument(currentFamily.id, namedFile);
+    const jy=$('#document-jy').value.trim(),jm=$('#document-jm').value.trim(),jd=$('#document-jd').value.trim();
+    const jalaliDate=[jy,jm,jd].some(Boolean);
+    const documentDate=jalaliDate?parseJalaliInput(`${jy}/${jm}/${jd}`):null;
+    if(jalaliDate&&!documentDate)return msg('#document-msg','تاریخ شمسی معتبر نیست؛ سال، ماه و روز را کامل وارد کن.');
+    await V.saveDocument(currentFamily.id, namedFile, documentDate);
     $('#dlg-document').close();
     $('#document-form').reset();
     $('#document-image-preview-wrap').hidden = true;
@@ -460,17 +469,50 @@ async function downloadStoredDocument(id) {
   setTimeout(()=>URL.revokeObjectURL(url),60000); toast('دانلود فایل آغاز شد');
 }
 async function shareStoredDocument(id) {
-  const d = await V.getDocument(id); if (!d) return toast('فایل پیدا نشد');
-  const bytes = Uint8Array.from(atob(d.data), c => c.charCodeAt(0));
-  const file = new File([bytes], d.name || 'document', {type:d.type || 'application/octet-stream'});
-  if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:d.name}); }
-  else { await downloadStoredDocument(id); toast('اشتراک‌گذاری فایل در این مرورگر پشتیبانی نمی‌شود؛ فایل ذخیره شد'); }
+  try {
+    const d = await V.getDocument(id);
+    if (!d) return toast('فایل پیدا نشد');
+    const bytes = Uint8Array.from(atob(d.data), c => c.charCodeAt(0));
+    pendingShareFile = new File([bytes], d.name || 'document', {type:d.type || 'application/octet-stream'});
+    pendingShareDocumentId = id;
+    $('#share-document-msg').textContent = d.name || 'مدرک آماده ارسال است.';
+    $('#dlg-share-document').showModal();
+  } catch (err) {
+    toast('آماده‌سازی فایل برای اشتراک‌گذاری انجام نشد.');
+  }
+}
+async function confirmShareDocument() {
+  if (!pendingShareFile) return toast('فایلی برای ارسال آماده نیست');
+  const file = pendingShareFile;
+  if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({files:[file]}))) {
+    try {
+      const sharePromise = navigator.share({files:[file], title:file.name});
+      $('#dlg-share-document').close();
+      await sharePromise;
+      toast('اشتراک‌گذاری انجام شد');
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        const id=pendingShareDocumentId;
+        if(id) await downloadStoredDocument(id);
+        toast('اشتراک‌گذاری مستقیم انجام نشد؛ فایل در گوشی ذخیره شد تا آن را در پیام‌رسان پیوست کنی.');
+      }
+    } finally { pendingShareFile = null; pendingShareDocumentId = null; }
+  } else {
+    const id=pendingShareDocumentId;
+    $('#dlg-share-document').close();
+    pendingShareFile = null; pendingShareDocumentId = null;
+    if(id) await downloadStoredDocument(id);
+    toast('ارسال مستقیم پشتیبانی نمی‌شود؛ فایل در گوشی ذخیره شد تا آن را در پیام‌رسان پیوست کنی.');
+  }
 }
 async function editStoredDocument(id) {
   const d = await V.getDocument(id); if (!d) return;
   const name = prompt('عنوان مدرک را ویرایش کن:', d.name); if (name === null) return;
   const category = prompt('نوع مدرک را وارد کن:', d.category || 'سایر'); if (category === null) return;
-  await V.updateDocumentMeta(id, name, category); await renderDocuments(); toast('مشخصات مدرک ویرایش شد');
+  const date = prompt('تاریخ شمسی (سال/ماه/روز)؛ برای خالی گذاشتن پاک کن:', d.documentDate ? jalaliInputFromISO(d.documentDate) : ''); if (date === null) return;
+  const isoDate = date.trim() ? parseJalaliInput(date) : null;
+  if (date.trim() && !isoDate) return toast('تاریخ شمسی معتبر نیست؛ نمونه: ۱۴۰۵/۰۱/۰۱');
+  await V.updateDocumentMeta(id, name, category, isoDate); await renderDocuments(); toast('مشخصات مدرک ویرایش شد');
 }
 
 async function openLeaseDocs(){const docs=items.filter(x=>x.kind==='lease-document');$('#lease-list').innerHTML=docs.map(d=>`<div class="home-record"><div><strong>${esc(d.title)}</strong><small>${esc(d.fileName||'مدرک')}</small></div><div class="home-record-actions"><button class="ghost small" data-lease-open="${esc(d.id)}">بازکردن</button><button class="danger small" data-lease-delete="${esc(d.id)}">حذف</button></div></div>`).join('');$('#dlg-lease-docs').showModal();}
@@ -554,10 +596,13 @@ function bind() {
   for (const selector of ['#family-photo-gallery-input','#family-photo-camera-input']) $(selector).onchange = async (e) => { try { pendingFamilyPhoto = await readImageAsDataUrl(e.target.files[0]); updateFamilyPhotoPreview(); } catch(err) { toast(err.message === 'image-too-large' ? 'حجم عکس باید کمتر از ۵ مگابایت باشد' : 'فایل تصویر معتبر نیست'); } e.target.value=''; };
   $('#family-cancel').onclick = () => $('#dlg-family').close();
   $('#family-delete').onclick = onFamilyDelete;
-  $('#document-add').onclick = () => { $('#document-form').reset(); msg('#document-msg', ''); $('#dlg-document').showModal(); };
+  $('#document-add').onclick = () => { $('#document-form').reset(); const todayJ=jalaliParts(new Date());$('#document-jy').value=todayJ.year;$('#document-jm').value=String(todayJ.month).padStart(2,'0');$('#document-jd').value=String(todayJ.day).padStart(2,'0'); msg('#document-msg', ''); $('#dlg-document').showModal(); };
   $('#document-form').onsubmit = onDocumentSubmit;
+  for(const id of ['#document-jy','#document-jm','#document-jd']) $(id).addEventListener('input',e=>{e.target.value=toLatin(e.target.value).replace(/\D/g,'').slice(0,id.endsWith('jy')?4:2);});
   $('#document-file').onchange = async (e) => { const f=e.target.files[0]; const wrap=$('#document-image-preview-wrap'); if (f && f.type.startsWith('image/')) { const u=URL.createObjectURL(f); $('#document-image-preview').src=u; wrap.hidden=false; } else wrap.hidden=true; };
   $('#document-cancel').onclick = () => $('#dlg-document').close();
+  $('#share-document-confirm').onclick = confirmShareDocument;
+  $('#share-document-cancel').onclick = () => { pendingShareFile=null; pendingShareDocumentId=null; $('#dlg-share-document').close(); };
   $('#document-list').onclick = async (e) => {
     const open = e.target.closest('[data-open-doc]');
     const del = e.target.closest('[data-delete-doc]');
@@ -569,24 +614,25 @@ function bind() {
   };
   $('#btn-settings').onclick = openSettings;
   $('#btn-lock').onclick = () => { V.lock(); items = []; showUnlock(); };
-  $('#chips').onclick = (e) => {
-    const b = e.target.closest('.chip');
-    if (!b) return;
-    filter = b.dataset.f;
-    for (const c of $$('.chip')) c.classList.toggle('on', c === b);
-    render();
-  };
-  $('#list').onclick = (e) => {
-    const b = e.target.closest('.item');
-    if (!b) return;
-    openItem(items.find((i) => i.id === b.dataset.id));
-  };
 
   $('#item-form').onsubmit = onItemSubmit;
   $('#item-cancel').onclick = () => $('#dlg-item').close();
   $('#item-delete').onclick = onItemDelete;
 
   $('#st-close').onclick = () => $('#dlg-settings').close();
+  $('#st-install').onclick = async () => {
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+      $('#install-status').textContent='گنجینه روی صفحه گوشی نصب شده است.'; return;
+    }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice=await deferredInstallPrompt.userChoice;
+      $('#install-status').textContent=choice?.outcome==='accepted'?'نصب برنامه تأیید شد.':'نصب لغو شد؛ هر زمان خواستی دوباره تلاش کن.';
+      deferredInstallPrompt=null;
+    } else {
+      $('#install-status').textContent='در Chrome: منوی سه‌نقطه مرورگر را باز کن و «Install app» یا «Add to Home screen» را انتخاب کن. سایت باید با HTTPS باز شده باشد.';
+    }
+  };
   $('#st-pin').onclick = () => { $('#dlg-settings').close(); showNewPin('change', true); };
   $('#st-biometric').onclick = async () => {try{await V.enableBiometric();toast('ورود زیست‌سنجی این دستگاه فعال شد');$('#dlg-settings').close();}catch(e){const m=e.message==='biometric-prf-unsupported'?'این دستگاه/مرورگر از قابلیت امن لازم برای ورود اثر انگشت پشتیبانی نمی‌کند.':'فعال‌سازی اثر انگشت انجام نشد؛ مطمئن شو قفل صفحه و اثر انگشت گوشی فعال است و سایت با HTTPS باز شده.';msg('#settings-msg',m);}};
   $('#st-rec').onclick = async () => {
@@ -610,6 +656,8 @@ function bind() {
 }
 
 function registerSW() {
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferredInstallPrompt=event; $('#install-status').textContent='گنجینه آماده نصب است؛ دکمه نصب را بزن.'; });
+  window.addEventListener('appinstalled', () => { deferredInstallPrompt=null; const status=$('#install-status'); if(status) status.textContent='گنجینه با موفقیت نصب شد.'; });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

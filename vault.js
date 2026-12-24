@@ -225,14 +225,14 @@ export async function listDocuments(familyId) {
   const all = await listEncryptedRows('documents');
   return all.filter((d) => d.familyId === familyId).map(({ data, ...meta }) => meta);
 }
-export async function saveDocument(familyId, file) {
+export async function saveDocument(familyId, file, documentDate = null) {
   if (!key) throw new Error('locked');
   if (!file || !familyId) throw new Error('invalid-document');
   if (file.size > 15 * 1024 * 1024) throw new Error('file-too-large');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const record = {
     id: crypto.randomUUID(), familyId, name: file.name, category: file.category || 'سایر', type: file.type || 'application/octet-stream',
-    size: file.size, data: C.toB64(bytes), created: Date.now()
+    size: file.size, data: C.toB64(bytes), documentDate: documentDate || null, created: Date.now()
   };
   await saveEncryptedRow('documents', record);
 }
@@ -244,12 +244,13 @@ export async function deleteDocument(id) {
   if (!key) throw new Error('locked');
   await DB.deleteRow('documents', id);
 }
-export async function updateDocumentMeta(id, name, category) {
+export async function updateDocumentMeta(id, name, category, documentDate = undefined) {
   if (!key) throw new Error('locked');
   const d = await getDocument(id);
   if (!d) throw new Error('not-found');
   d.name = String(name || '').trim() || d.name;
   d.category = String(category || 'سایر');
+  if (documentDate !== undefined) d.documentDate = documentDate || null;
   await saveEncryptedRow('documents', d);
 }
 

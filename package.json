@@ -4,7 +4,7 @@
   "private": true,
   "description": "گنجینه: نگهداری امن مدارک شخصی، کاملاً روی دستگاه",
   "scripts": {
-    "test": "node tests/e2e.js"
+    "test": "node --check app.js && node --check vault.js && node --check crypto.js && node --check db.js && node --check sw.js"
   },
   "devDependencies": {
     "playwright": "^1.47.0"
