@@ -74,16 +74,42 @@
 </section>
 
 <section id="v-main" class="screen" hidden>
-  <header class="top">
-    <h1>گنجینه</h1>
+  <header class="top dashboard-top">
+    <div><h1>گنجینه</h1><p class="hint">داشبورد مدیریت خانه و مدارک</p></div>
     <div class="top-actions">
-      <button id="btn-family" class="ghost small">اعضای خانواده</button>
-      <button id="btn-add" class="primary small">+ مورد جدید</button>
+      <button id="btn-add" class="primary small">+ مدرک</button>
       <button id="btn-settings" class="ghost small">تنظیمات</button>
       <button id="btn-lock" class="ghost small">قفل</button>
     </div>
   </header>
+  <section class="dashboard-grid">
+    <article class="dash-card clock-card"><div class="dash-kicker">امروز</div><div id="live-clock" class="live-clock">--:--:--</div><div id="today-jalali" class="today-jalali">--</div><div id="today-gregorian" class="today-gregorian"></div></article>
+    <article class="dash-card family-shortcut"><div class="dash-card-head"><span>اعضای خانواده</span><span class="dash-icon">👨‍👩‍👧‍👦</span></div><strong id="family-count">۰ نفر</strong><p>پروفایل و مدارک هر شخص</p><button id="btn-family" class="ghost small">مدیریت اعضا ←</button></article>
+  </section>
+  <section class="dash-card calendar-card">
+    <div class="dash-card-head"><div><div class="dash-kicker">تقویم شمسی</div><h2 id="calendar-title">--</h2></div><div class="calendar-nav"><button id="cal-prev" aria-label="ماه قبل">‹</button><button id="cal-today">امروز</button><button id="cal-next" aria-label="ماه بعد">›</button></div></div>
+    <div class="calendar-weekdays"><span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span></div>
+    <div id="calendar-days" class="calendar-days"></div>
+    <div id="calendar-event" class="calendar-event">برای دیدن مناسبت، یک روز را انتخاب کن.</div>
+    <div class="calendar-legend"><span><i class="legend-holiday"></i> تعطیل رسمی</span><span><i class="legend-friday"></i> جمعه</span></div>
+  </section>
+  <section class="dash-card converter-card">
+    <div class="dash-card-head"><div><div class="dash-kicker">ابزار تاریخ</div><h2>تبدیل تاریخ</h2></div><span class="dash-icon">⇄</span></div>
+    <label class="compact-label">تاریخ میلادی<input id="convert-gregorian" type="date"></label>
+    <div class="convert-result"><span>معادل شمسی</span><strong id="convert-jalali">--</strong></div>
+    <div class="jalali-convert-row"><input id="convert-jy" inputmode="numeric" placeholder="سال" maxlength="4"><input id="convert-jm" inputmode="numeric" placeholder="ماه" maxlength="2"><input id="convert-jd" inputmode="numeric" placeholder="روز" maxlength="2"><button id="convert-to-greg" class="ghost small">تبدیل</button></div>
+    <div id="convert-greg-result" class="hint"></div>
+  </section>
+  <section class="dash-card home-card">
+    <div class="dash-card-head"><div><div class="dash-kicker">مدیریت هزینه‌ها</div><h2>پرداخت‌های خانه</h2></div><span class="dash-icon">🏠</span></div>
+    <p class="hint">ماه را انتخاب کن تا کرایه و قبض‌های همان ماه را ثبت و وضعیت پرداخت را ببینی.</p>
+    <div id="home-year-label" class="home-year-label"></div>
+    <div id="home-months" class="home-months"></div>
+    <div class="home-summary"><span>پرداخت‌شده</span><strong id="home-paid-count">۰</strong><span>پرداخت‌نشده</span><strong id="home-unpaid-count">۰</strong></div>
+    <button id="home-lease-docs" class="ghost small">مدارک قرارداد و اجاره</button>
+  </section>
   <div id="banner" class="banner" hidden></div>
+  <section class="records-section"><div class="section-heading"><h2>مدارک و موارد ثبت‌شده</h2></div>
   <input id="search" type="search" placeholder="جستجو در عنوان و یادداشت">
   <div class="chips" id="chips">
     <button class="chip on" data-f="all">همه</button>
@@ -91,7 +117,7 @@
     <button class="chip" data-f="expired">منقضی شده</button>
   </div>
   <ul id="list" class="list"></ul>
-  <p id="empty" class="hint center" hidden>موردی پیدا نشد.</p>
+  <p id="empty" class="hint center" hidden>موردی پیدا نشد.</p></section>
 </section>
 
 </main>
@@ -161,6 +187,9 @@
   </form>
 </dialog>
 
+<dialog id="dlg-home-month"><div class="dlg-body"><h2 id="home-month-heading">پرداخت‌های ماه</h2><p id="home-month-summary" class="hint"></p><div id="home-month-records" class="home-month-records"></div><div class="row"><button id="home-add-payment" class="primary">+ ثبت پرداخت</button><span class="grow"></span><button id="home-month-close" class="ghost">بستن</button></div></div></dialog>
+<dialog id="dlg-home-payment"><form id="home-payment-form" class="dlg-body"><h2 id="home-payment-heading">ثبت هزینه ماهانه</h2><label>نوع پرداخت<select id="home-payment-type"><option value="rent">کرایه خانه</option><option value="electricity">قبض برق</option><option value="water">قبض آب</option><option value="gas">قبض گاز</option></select></label><label>مبلغ (تومان)<input id="home-payment-amount" inputmode="numeric" required placeholder="مثلاً ۳۵۰۰۰۰۰"></label><label>وضعیت پرداخت<select id="home-payment-status"><option value="unpaid">پرداخت نشده</option><option value="paid">پرداخت شده</option></select></label><label>تاریخ پرداخت / سررسید<input id="home-payment-date" type="date"></label><label>شناسه قبض یا توضیحات<textarea id="home-payment-note" rows="2"></textarea></label><label>تصویر رسید یا فایل (اختیاری)<input id="home-payment-file" type="file" accept="image/*,.pdf,application/pdf"></label><p class="hint">فایل رسید همراه اطلاعات پرداخت، رمزنگاری‌شده روی همین دستگاه ذخیره می‌شود.</p><p id="home-payment-msg" class="msg"></p><div class="row"><button type="button" id="home-payment-cancel" class="ghost">انصراف</button><span class="grow"></span><button type="submit" class="primary">ذخیره</button></div></form></dialog>
+<dialog id="dlg-lease-docs"><div class="dlg-body"><h2>مدارک قرارداد و اجاره</h2><label>عنوان مدرک<input id="lease-title" placeholder="مثلاً قرارداد اجاره ۱۴۰۵"></label><label>فایل قرارداد یا رسید<input id="lease-file" type="file" accept="image/*,.pdf,application/pdf"></label><button id="lease-save" class="primary">افزودن مدرک</button><div id="lease-list" class="home-month-records"></div><div class="row"><span class="grow"></span><button id="lease-close" class="ghost">بستن</button></div></div></dialog>
 <input type="file" id="file-import" accept="application/json,.json" hidden>
 <dialog id="dlg-item">
   <form id="item-form" class="dlg-body">

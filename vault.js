@@ -139,8 +139,7 @@ export async function listItems() {
 export async function saveItem(item) {
   if (!key) throw new Error('locked');
   const id = item.id || crypto.randomUUID();
-  const { title, category, expiry, note } = item;
-  const bytes = enc.encode(JSON.stringify({ title, category, expiry, note, updated: Date.now() }));
+  const bytes = enc.encode(JSON.stringify({ ...item, id, updated: Date.now() }));
   const { iv, ct } = await C.encryptBytes(key, bytes);
   await DB.putItem({ id, iv, ct });
   return id;
