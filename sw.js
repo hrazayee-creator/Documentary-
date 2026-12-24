@@ -1,5 +1,5 @@
 // نسخهٔ کش را با هر انتشار تغییر بده تا کاربران نسخهٔ جدید را بگیرند.
-const CACHE = 'ganjineh-family-v3';
+const CACHE = 'ganjineh-family-v4';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './vault.js',
   './crypto.js', './db.js', './manifest.webmanifest',

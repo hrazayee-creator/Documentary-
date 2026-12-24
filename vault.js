@@ -172,7 +172,7 @@ export async function listFamilies() { return listEncryptedRows('families'); }
 export async function saveFamily(person) {
   const name = String(person.name || '').trim();
   if (!name) throw new Error('name-required');
-  return saveEncryptedRow('families', { id: person.id, name, relation: person.relation || 'سایر', note: person.note || '' });
+  return saveEncryptedRow('families', { id: person.id, name, relation: person.relation || 'سایر', note: person.note || '', photo: person.photo || '' });
 }
 export async function deleteFamily(id) {
   if (!key) throw new Error('locked');
@@ -190,7 +190,7 @@ export async function saveDocument(familyId, file) {
   if (file.size > 15 * 1024 * 1024) throw new Error('file-too-large');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const record = {
-    id: crypto.randomUUID(), familyId, name: file.name, type: file.type || 'application/octet-stream',
+    id: crypto.randomUUID(), familyId, name: file.name, category: file.category || 'سایر', type: file.type || 'application/octet-stream',
     size: file.size, data: C.toB64(bytes), created: Date.now()
   };
   await saveEncryptedRow('documents', record);
@@ -202,6 +202,14 @@ export async function getDocument(id) {
 export async function deleteDocument(id) {
   if (!key) throw new Error('locked');
   await DB.deleteRow('documents', id);
+}
+export async function updateDocumentMeta(id, name, category) {
+  if (!key) throw new Error('locked');
+  const d = await getDocument(id);
+  if (!d) throw new Error('not-found');
+  d.name = String(name || '').trim() || d.name;
+  d.category = String(category || 'سایر');
+  await saveEncryptedRow('documents', d);
 }
 
 // ---------- پشتیبان ----------

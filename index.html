@@ -118,6 +118,7 @@
     </div>
   </header>
   <div class="card profile-card">
+    <img id="profile-photo" class="profile-photo" alt="عکس پروفایل" hidden>
     <div id="profile-relation" class="hint"></div>
     <p id="profile-note" class="hint"></p>
   </div>
@@ -131,6 +132,17 @@
     <h2 id="family-heading">عضو جدید</h2>
     <label>نام و نام خانوادگی<input id="family-name" required maxlength="100"></label>
     <label>نسبت خانوادگی<select id="family-relation"><option>همسر</option><option>فرزند</option><option>پدر</option><option>مادر</option><option>خواهر</option><option>برادر</option><option>سایر</option></select></label>
+    <label>عکس پروفایل</label>
+    <div class="photo-picker">
+      <img id="family-photo-preview" class="family-photo-preview" alt="پیش‌نمایش عکس پروفایل" hidden>
+      <div class="photo-actions">
+        <button type="button" id="family-gallery" class="ghost small">انتخاب از گالری</button>
+        <button type="button" id="family-camera" class="ghost small">گرفتن عکس</button>
+        <button type="button" id="family-photo-remove" class="ghost small" hidden>حذف عکس</button>
+      </div>
+      <input id="family-photo-gallery-input" type="file" accept="image/*" hidden>
+      <input id="family-photo-camera-input" type="file" accept="image/*" capture="user" hidden>
+    </div>
     <label>یادداشت (اختیاری)<textarea id="family-note" rows="3" maxlength="1000"></textarea></label>
     <p id="family-msg" class="msg"></p>
     <div class="row"><button type="button" id="family-delete" class="danger" hidden>حذف عضو</button><span class="grow"></span><button type="button" id="family-cancel" class="ghost">انصراف</button><button type="submit" class="primary">ذخیره</button></div>
@@ -140,9 +152,10 @@
 <dialog id="dlg-document">
   <form id="document-form" class="dlg-body">
     <h2>افزودن مدرک</h2>
-    <label>عنوان مدرک<input id="document-title" required maxlength="100" placeholder="مثلاً شناسنامه، کارت ملی"></label>
+    <label>نوع مدرک<select id="document-category"><option>کارت ملی</option><option>شناسنامه</option><option>گذرنامه</option><option>گواهینامه</option><option>بیمه</option><option>مدرک تحصیلی</option><option>مدارک پزشکی</option><option>قرارداد</option><option>عکس</option><option>سایر</option></select></label>
+    <label>عنوان مدرک<input id="document-title" required maxlength="100" placeholder="مثلاً کارت ملی - روی کارت"></label>
     <label>انتخاب فایل (عکس یا PDF)<input id="document-file" type="file" accept="image/*,.pdf,application/pdf" required></label>
-    <p class="hint">حداکثر حجم هر فایل ۱۵ مگابایت است. فایل‌ها پیش از ذخیره رمزنگاری می‌شوند.</p>
+    <div id="document-image-preview-wrap" class="document-image-preview-wrap" hidden><img id="document-image-preview" alt="پیش‌نمایش تصویر مدرک"></div><p class="hint">حداکثر حجم هر فایل ۱۵ مگابایت است. فایل‌ها پیش از ذخیره رمزنگاری می‌شوند.</p>
     <p id="document-msg" class="msg"></p>
     <div class="row"><span class="grow"></span><button type="button" id="document-cancel" class="ghost">انصراف</button><button type="submit" class="primary">ذخیره مدرک</button></div>
   </form>

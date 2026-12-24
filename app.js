@@ -310,7 +310,7 @@ async function reloadFamilies() {
 
 function renderFamilies() {
   $('#family-list').innerHTML = families.map((p) => `
-    <li><button class="item family-item" data-id="${esc(p.id)}"><span><span class="t">${esc(p.name)}</span><div class="s">${esc(p.relation || 'سایر')}</div></span><span class="badge ok">مشاهده پروفایل ←</span></button></li>`).join('');
+    <li><button class="item family-item" data-id="${esc(p.id)}">${p.photo ? `<img class="family-avatar" src="${p.photo}" alt="">` : `<span class="family-avatar family-avatar-empty">${esc((p.name||'?').slice(0,1))}</span>`}<span class="family-main"><span class="t">${esc(p.name)}</span><div class="s">${esc(p.relation || 'سایر')}</div></span><span class="badge ok">مشاهده پروفایل ←</span></button></li>`).join('');
   $('#family-empty').hidden = families.length > 0;
 }
 
@@ -323,6 +323,8 @@ async function openProfile(id) {
   currentFamily = families.find((p) => p.id === id) || (await V.listFamilies()).find((p) => p.id === id);
   if (!currentFamily) return toast('عضو موردنظر پیدا نشد');
   $('#profile-name').textContent = currentFamily.name;
+  $('#profile-photo').hidden = !currentFamily.photo;
+  if (currentFamily.photo) $('#profile-photo').src = currentFamily.photo;
   $('#profile-relation').textContent = 'نسبت: ' + (currentFamily.relation || 'سایر');
   $('#profile-note').textContent = currentFamily.note || 'یادداشتی ثبت نشده است.';
   await renderDocuments();
@@ -331,12 +333,16 @@ async function openProfile(id) {
 
 async function renderDocuments() {
   const docs = await V.listDocuments(currentFamily.id);
-  $('#document-list').innerHTML = docs.map((d) => `
-    <li class="document-row"><div class="document-info"><strong>${esc(d.name)}</strong><small>${esc(d.type || 'فایل')} · ${fmtNum(Math.max(1, Math.round((d.size || 0) / 1024)))} کیلوبایت</small></div><div class="document-actions"><button class="ghost small" data-open-doc="${esc(d.id)}">باز کردن</button><button class="danger small" data-delete-doc="${esc(d.id)}">حذف</button></div></li>`).join('');
+  const fullDocs = await Promise.all(docs.map((d) => V.getDocument(d.id)));
+  $('#document-list').innerHTML = fullDocs.filter(Boolean).map((d) => `
+    <li class="document-card"><div class="document-card-head"><span class="document-type-pill">${esc(d.category || 'سایر')}</span><small>${fmtNum(Math.max(1, Math.round((d.size || 0) / 1024)))} کیلوبایت</small></div>${(d.type || '').startsWith('image/') ? `<img class="document-thumb" src="data:${esc(d.type)};base64,${d.data}" alt="تصویر ${esc(d.name)}">` : `<div class="document-file-icon">PDF / FILE</div>`}<strong>${esc(d.name)}</strong><div class="document-card-actions"><button class="ghost small" data-open-doc="${esc(d.id)}">مشاهده</button><button class="ghost small" data-edit-doc="${esc(d.id)}">ویرایش</button><button class="ghost small" data-save-doc="${esc(d.id)}">ذخیره در گوشی</button><button class="ghost small" data-share-doc="${esc(d.id)}">اشتراک‌گذاری</button><button class="danger small" data-delete-doc="${esc(d.id)}">حذف</button></div></li>`).join('');
   $('#document-empty').hidden = docs.length > 0;
 }
 
+let pendingFamilyPhoto = '';
 function openFamilyForm(person = null) {
+  pendingFamilyPhoto = person?.photo || '';
+  updateFamilyPhotoPreview();
   $('#family-heading').textContent = person ? 'ویرایش عضو خانواده' : 'افزودن عضو خانواده';
   $('#family-name').value = person?.name || '';
   $('#family-relation').value = person?.relation || 'سایر';
@@ -350,7 +356,7 @@ function openFamilyForm(person = null) {
 async function onFamilySubmit(e) {
   e.preventDefault();
   try {
-    const id = await V.saveFamily({ id: $('#family-form').dataset.id || undefined, name: $('#family-name').value.trim(), relation: $('#family-relation').value, note: $('#family-note').value.trim() });
+    const id = await V.saveFamily({ id: $('#family-form').dataset.id || undefined, name: $('#family-name').value.trim(), relation: $('#family-relation').value, note: $('#family-note').value.trim(), photo: pendingFamilyPhoto });
     $('#dlg-family').close();
     await reloadFamilies();
     if (currentFamily && currentFamily.id === id) await openProfile(id);
@@ -373,9 +379,12 @@ async function onDocumentSubmit(e) {
   const file = $('#document-file').files[0];
   if (!file) return msg('#document-msg', 'یک فایل انتخاب کن');
   try {
-    await V.saveDocument(currentFamily.id, new File([file], $('#document-title').value.trim() || file.name, { type: file.type }));
+    const namedFile = new File([file], $('#document-title').value.trim() || file.name, { type: file.type });
+    namedFile.category = $('#document-category').value;
+    await V.saveDocument(currentFamily.id, namedFile);
     $('#dlg-document').close();
     $('#document-form').reset();
+    $('#document-image-preview-wrap').hidden = true;
     await renderDocuments();
     toast('مدرک به پروفایل اضافه شد');
   } catch (err) { msg('#document-msg', err.message === 'file-too-large' ? 'حجم فایل باید حداکثر ۱۵ مگابایت باشد' : 'خطا در ذخیره: ' + err.message); }
@@ -391,6 +400,40 @@ async function openStoredDocument(id) {
   a.href = url; a.target = '_blank'; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+
+function updateFamilyPhotoPreview() {
+  const img = $('#family-photo-preview');
+  img.hidden = !pendingFamilyPhoto;
+  if (pendingFamilyPhoto) img.src = pendingFamilyPhoto;
+  $('#family-photo-remove').hidden = !pendingFamilyPhoto;
+}
+async function readImageAsDataUrl(file) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('image-required');
+  if (file.size > 5 * 1024 * 1024) throw new Error('image-too-large');
+  return await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); });
+}
+async function downloadStoredDocument(id) {
+  const d = await V.getDocument(id); if (!d) return toast('فایل پیدا نشد');
+  const bytes = Uint8Array.from(atob(d.data), c => c.charCodeAt(0));
+  const blob = new Blob([bytes], {type:d.type || 'application/octet-stream'});
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href=url; a.download=d.name || 'document'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000); toast('دانلود فایل آغاز شد');
+}
+async function shareStoredDocument(id) {
+  const d = await V.getDocument(id); if (!d) return toast('فایل پیدا نشد');
+  const bytes = Uint8Array.from(atob(d.data), c => c.charCodeAt(0));
+  const file = new File([bytes], d.name || 'document', {type:d.type || 'application/octet-stream'});
+  if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:d.name}); }
+  else { await downloadStoredDocument(id); toast('اشتراک‌گذاری فایل در این مرورگر پشتیبانی نمی‌شود؛ فایل ذخیره شد'); }
+}
+async function editStoredDocument(id) {
+  const d = await V.getDocument(id); if (!d) return;
+  const name = prompt('عنوان مدرک را ویرایش کن:', d.name); if (name === null) return;
+  const category = prompt('نوع مدرک را وارد کن:', d.category || 'سایر'); if (category === null) return;
+  await V.updateDocumentMeta(id, name, category); await renderDocuments(); toast('مشخصات مدرک ویرایش شد');
 }
 
 // ---------- تنظیمات و پشتیبان ----------
@@ -452,15 +495,23 @@ function bind() {
   $('#profile-back').onclick = openFamilyArea;
   $('#profile-edit').onclick = () => openFamilyForm(currentFamily);
   $('#family-form').onsubmit = onFamilySubmit;
+  $('#family-gallery').onclick = () => $('#family-photo-gallery-input').click();
+  $('#family-camera').onclick = () => $('#family-photo-camera-input').click();
+  $('#family-photo-remove').onclick = () => { pendingFamilyPhoto = ''; updateFamilyPhotoPreview(); };
+  for (const selector of ['#family-photo-gallery-input','#family-photo-camera-input']) $(selector).onchange = async (e) => { try { pendingFamilyPhoto = await readImageAsDataUrl(e.target.files[0]); updateFamilyPhotoPreview(); } catch(err) { toast(err.message === 'image-too-large' ? 'حجم عکس باید کمتر از ۵ مگابایت باشد' : 'فایل تصویر معتبر نیست'); } e.target.value=''; };
   $('#family-cancel').onclick = () => $('#dlg-family').close();
   $('#family-delete').onclick = onFamilyDelete;
   $('#document-add').onclick = () => { $('#document-form').reset(); msg('#document-msg', ''); $('#dlg-document').showModal(); };
   $('#document-form').onsubmit = onDocumentSubmit;
+  $('#document-file').onchange = async (e) => { const f=e.target.files[0]; const wrap=$('#document-image-preview-wrap'); if (f && f.type.startsWith('image/')) { const u=URL.createObjectURL(f); $('#document-image-preview').src=u; wrap.hidden=false; } else wrap.hidden=true; };
   $('#document-cancel').onclick = () => $('#dlg-document').close();
   $('#document-list').onclick = async (e) => {
     const open = e.target.closest('[data-open-doc]');
     const del = e.target.closest('[data-delete-doc]');
     if (open) await openStoredDocument(open.dataset.openDoc);
+    const save = e.target.closest('[data-save-doc]'); if (save) await downloadStoredDocument(save.dataset.saveDoc);
+    const share = e.target.closest('[data-share-doc]'); if (share) await shareStoredDocument(share.dataset.shareDoc);
+    const edit = e.target.closest('[data-edit-doc]'); if (edit) await editStoredDocument(edit.dataset.editDoc);
     if (del && confirm('این مدرک حذف شود؟')) { await V.deleteDocument(del.dataset.deleteDoc); await renderDocuments(); toast('مدرک حذف شد'); }
   };
   $('#btn-settings').onclick = openSettings;
