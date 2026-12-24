@@ -150,6 +150,48 @@ export async function deleteItem(id) {
   await DB.deleteItem(id);
 }
 
+
+// ورود زیست‌سنجی امن با WebAuthn PRF؛ کلید اصلی فقط با خروجی احراز هویت دستگاه باز می‌شود.
+const BIO_KEY = 'biometric-v1';
+function bioAvailable() { return !!(globalThis.PublicKeyCredential && navigator.credentials && location.protocol === 'https:'); }
+function bytesToBuffer(v) { return v instanceof Uint8Array ? v : new Uint8Array(v); }
+async function keyFromPrf(prfBytes, salt) {
+  const material = await crypto.subtle.importKey('raw', prfBytes, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt,info:new TextEncoder().encode('Ganjineh biometric unlock v1')}, material, {name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
+}
+export async function hasBiometric() { return !!(await DB.kvGet(BIO_KEY)); }
+export async function enableBiometric() {
+  if (!raw || !bioAvailable()) throw new Error('biometric-unavailable');
+  const salt = C.rand(32);
+  const challenge = C.rand(32);
+  const userId = C.rand(16);
+  const credential = await navigator.credentials.create({publicKey:{
+    challenge, rp:{name:'گنجینه',id:location.hostname}, user:{id:userId,name:'ganjineh-user',displayName:'کاربر گنجینه'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}], timeout:60000, attestation:'none',
+    authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},
+    extensions:{prf:{eval:{first:salt}}}
+  }});
+  if (!credential) throw new Error('biometric-cancelled');
+  const assertion = await navigator.credentials.get({publicKey:{challenge:C.rand(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:credential.rawId}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
+  const ext = assertion?.getClientExtensionResults?.() || {};
+  const first = ext.prf?.results?.first;
+  if (!first) throw new Error('biometric-prf-unsupported');
+  const wrapped = await C.encryptBytes(await keyFromPrf(bytesToBuffer(first),salt),raw);
+  await DB.kvSet(BIO_KEY,{id:C.toB64(new Uint8Array(credential.rawId)),salt,wrapped});
+  return true;
+}
+export async function unlockWithBiometric() {
+  const record = await DB.kvGet(BIO_KEY);
+  if (!record || !bioAvailable()) throw new Error('biometric-unavailable');
+  const assertion = await navigator.credentials.get({publicKey:{challenge:C.rand(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:C.fromB64(record.id)}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:record.salt}}}}});
+  const first = assertion?.getClientExtensionResults?.()?.prf?.results?.first;
+  if (!first) throw new Error('biometric-prf-unsupported');
+  const master = await C.decryptBytes(await keyFromPrf(bytesToBuffer(first),record.salt),record.wrapped);
+  await setSession(master);
+  return true;
+}
+export async function disableBiometric() { await DB.kvSet(BIO_KEY, null); }
+
 // ---------- اعضای خانواده و مدارک ----------
 
 async function saveEncryptedRow(store, value) {

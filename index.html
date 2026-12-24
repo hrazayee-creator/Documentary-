@@ -52,12 +52,13 @@
 
 <section id="v-unlock" class="screen" hidden>
   <div class="card center">
-    <img src="icon.svg" alt="" class="logo small">
+    <img id="login-logo" src="icon.svg" alt="" class="logo small">
     <h2>گنجینه قفل است</h2>
     <input id="unlock-input" class="pin" type="password" inputmode="none" autocomplete="off" maxlength="12">
     <div class="keypad" data-target="unlock-input"></div>
     <p id="unlock-msg" class="msg"></p>
-    <button id="unlock-ok" class="primary">ورود</button>
+    <button id="unlock-ok" class="primary">ورود با رمز</button>
+    <button id="unlock-biometric" class="ghost wide" hidden>◉ ورود با اثر انگشت</button>
     <button id="btn-forgot" class="link">فراموشی رمز</button>
   </div>
 </section>
@@ -75,7 +76,7 @@
 
 <section id="v-main" class="screen" hidden>
   <header class="top dashboard-top">
-    <div><h1>گنجینه</h1><p class="hint">داشبورد مدیریت خانه و مدارک</p></div>
+    <div class="brand-heading"><img id="brand-logo" src="icon.svg" class="brand-logo" alt="لوگوی گنجینه"><div><h1>گنجینه</h1><p class="hint">داشبورد مدیریت خانه و مدارک</p></div></div>
     <div class="top-actions">
       <button id="btn-add" class="primary small">+ مدرک</button>
       <button id="btn-settings" class="ghost small">تنظیمات</button>
@@ -93,13 +94,6 @@
     <div id="calendar-event" class="calendar-event">برای دیدن مناسبت، یک روز را انتخاب کن.</div>
     <div class="calendar-legend"><span><i class="legend-holiday"></i> تعطیل رسمی</span><span><i class="legend-friday"></i> جمعه</span></div>
   </section>
-  <section class="dash-card converter-card">
-    <div class="dash-card-head"><div><div class="dash-kicker">ابزار تاریخ</div><h2>تبدیل تاریخ</h2></div><span class="dash-icon">⇄</span></div>
-    <label class="compact-label">تاریخ میلادی<input id="convert-gregorian" type="date"></label>
-    <div class="convert-result"><span>معادل شمسی</span><strong id="convert-jalali">--</strong></div>
-    <div class="jalali-convert-row"><input id="convert-jy" inputmode="numeric" placeholder="سال" maxlength="4"><input id="convert-jm" inputmode="numeric" placeholder="ماه" maxlength="2"><input id="convert-jd" inputmode="numeric" placeholder="روز" maxlength="2"><button id="convert-to-greg" class="ghost small">تبدیل</button></div>
-    <div id="convert-greg-result" class="hint"></div>
-  </section>
   <section class="dash-card home-card">
     <div class="dash-card-head"><div><div class="dash-kicker">مدیریت هزینه‌ها</div><h2>پرداخت‌های خانه</h2></div><span class="dash-icon">🏠</span></div>
     <p class="hint">ماه را انتخاب کن تا کرایه و قبض‌های همان ماه را ثبت و وضعیت پرداخت را ببینی.</p>
@@ -110,7 +104,6 @@
   </section>
   <div id="banner" class="banner" hidden></div>
   <section class="records-section"><div class="section-heading"><h2>مدارک و موارد ثبت‌شده</h2></div>
-  <input id="search" type="search" placeholder="جستجو در عنوان و یادداشت">
   <div class="chips" id="chips">
     <button class="chip on" data-f="all">همه</button>
     <button class="chip" data-f="soon">نزدیک انقضا</button>
@@ -118,6 +111,13 @@
   </div>
   <ul id="list" class="list"></ul>
   <p id="empty" class="hint center" hidden>موردی پیدا نشد.</p></section>
+  <section class="dash-card converter-card">
+    <div class="dash-card-head"><div><div class="dash-kicker">ابزار تاریخ</div><h2>تبدیل تاریخ</h2></div><span class="dash-icon">⇄</span></div>
+    <label class="compact-label">تاریخ میلادی<input id="convert-gregorian" type="date"></label>
+    <div class="convert-result"><span>معادل شمسی</span><strong id="convert-jalali">--</strong></div>
+    <div class="jalali-convert-row"><input id="convert-jy" inputmode="numeric" placeholder="سال" maxlength="4"><input id="convert-jm" inputmode="numeric" placeholder="ماه" maxlength="2"><input id="convert-jd" inputmode="numeric" placeholder="روز" maxlength="2"><button id="convert-to-greg" class="ghost small">تبدیل</button></div>
+    <div id="convert-greg-result" class="hint"></div>
+  </section>
 </section>
 
 </main>
@@ -220,6 +220,7 @@
   <div class="dlg-body">
     <h2>تنظیمات</h2>
     <button id="st-pin" class="ghost wide">تغییر رمز</button>
+    <button id="st-biometric" class="ghost wide">فعال‌سازی ورود با اثر انگشت این دستگاه</button>
     <button id="st-rec" class="ghost wide">ساخت کد بازیابی جدید</button>
     <button id="st-export" class="ghost wide">ذخیرهٔ پشتیبان (فایل)</button>
     <button id="st-import" class="ghost wide">بازیابی از فایل پشتیبان</button>

@@ -33,6 +33,8 @@ const OFFICIAL_HOLIDAYS_1405 = {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toLatin = (s) => String(s || '').replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const formatThousands = (value) => { const digits=toLatin(value).replace(/[^0-9]/g,''); return digits ? new Intl.NumberFormat('en-US').format(Number(digits)).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]) : ''; };
+const rawDigits = (value) => toLatin(value).replace(/[^0-9]/g,'');
 const msg = (sel, text) => { $(sel).textContent = text || ''; };
 
 function toast(text, ms = 2600) {
@@ -70,10 +72,11 @@ function isoLocal(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStar
 function startClock(){const tick=()=>{const n=new Date();$('#live-clock').textContent=new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(n);$('#today-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(n);$('#today-gregorian').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(n);};tick();if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(tick,1000);}
 function renderCalendar(){const p=jalaliParts(calendarDate);$('#calendar-title').textContent=`${JALALI_MONTHS[p.month-1]} ${fmtNum(p.year)}`;const first=findJalaliMonthStart(p.year,p.month,calendarDate);const offset=(first.getDay()+1)%7;const cells=[];for(let i=0;i<42;i++){const d=new Date(first);d.setDate(first.getDate()+i-offset);const jp=jalaliParts(d);const same=jp.year===p.year&&jp.month===p.month;const key=jalaliKey(d);const holiday=OFFICIAL_HOLIDAYS_1405[key];const friday=d.getDay()===5;const today=isoLocal(d)===isoLocal(new Date());cells.push(`<button class="calendar-day ${same?'':'muted'} ${holiday?'holiday':''} ${friday?'friday':''} ${today?'today':''}" data-date="${isoLocal(d)}" ${same?'':'disabled'} title="${esc(holiday||'')}">${fmtNum(jp.day)}</button>`);}$('#calendar-days').innerHTML=cells.join('');$('#calendar-event').textContent='برای دیدن مناسبت، یک روز را انتخاب کن.';}
 function renderHomeMonths(){const p=jalaliParts(new Date());const year=p.year;$('#home-year-label').textContent=`سال ${fmtNum(year)}`;$('#home-months').innerHTML=JALALI_MONTHS.map((m,i)=>{const key=`${year}-${i+1}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===key);const total=rec.length;const paid=rec.filter(x=>x.status==='paid').length;const state=total>0&&paid===total?'paid':'unpaid';const label=total===0?'پرداخت نشده':paid===total?'همه پرداخت‌ها انجام شد':`${fmtNum(paid)} از ${fmtNum(total)} پرداخت`;return `<button class="home-month ${state}" data-home-month="${key}"><strong>${m}</strong><small>${label}</small><i>${state==='paid'?'✓':'!'}</i></button>`;}).join('');const yearRows=items.filter(x=>x.kind==='home-payment'&&x.month.startsWith(`${year}-`));$('#home-paid-count').textContent=fmtNum(yearRows.filter(x=>x.status==='paid').length);$('#home-unpaid-count').textContent=fmtNum(yearRows.filter(x=>x.status!=='paid').length);}
+function updateBrandLogo(){const self=families.find(p=>p.photo && /حامد|hamed/i.test(p.name||''));const src=self?.photo||'icon.svg';for(const el of ['#brand-logo','#login-logo']){const img=$(el);if(img)img.src=src;}}
 function renderDashboard(){startClock();renderCalendar();renderHomeMonths();$('#family-count').textContent=`${fmtNum(families.length)} نفر`;}
-function renderHomeMonthDialog(){const [y,m]=selectedHomeMonth.split('-').map(Number);$('#home-month-heading').textContent=`پرداخت‌های ${JALALI_MONTHS[m-1]} ${fmtNum(y)}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===selectedHomeMonth);$('#home-month-summary').textContent=rec.length?`${fmtNum(rec.filter(x=>x.status==='paid').length)} پرداخت‌شده از ${fmtNum(rec.length)} مورد`:'هنوز پرداختی برای این ماه ثبت نشده است.';$('#home-month-records').innerHTML=rec.map(x=>`<div class="home-record"><div><strong>${esc(PAYMENT_TYPES[x.paymentType]||x.title)}</strong><small>${esc(x.amount||'—')} تومان · ${x.status==='paid'?'پرداخت شده':'پرداخت نشده'}</small></div><div class="home-record-actions"><button class="ghost small" data-home-edit="${esc(x.id)}">ویرایش</button>${x.fileData?`<button class="ghost small" data-home-file="${esc(x.id)}">فایل</button>`:''}<button class="danger small" data-home-delete="${esc(x.id)}">حذف</button></div></div>`).join('');}
-function openHomePayment(rec=null){$('#home-payment-form').reset();$('#home-payment-form').dataset.id=rec?.id||'';$('#home-payment-heading').textContent=rec?'ویرایش پرداخت':'ثبت هزینه ماهانه';$('#home-payment-type').value=rec?.paymentType||'rent';$('#home-payment-amount').value=rec?.amount||'';$('#home-payment-status').value=rec?.status||'unpaid';$('#home-payment-date').value=rec?.date||'';$('#home-payment-note').value=rec?.note||'';$('#home-payment-file').value='';msg('#home-payment-msg','');$('#dlg-home-payment').showModal();}
-async function saveHomePayment(e){e.preventDefault();const type=$('#home-payment-type').value,amount=toLatin($('#home-payment-amount').value).replace(/[^0-9]/g,'');if(!amount)return msg('#home-payment-msg','مبلغ را وارد کن');const file=$('#home-payment-file').files[0];if(file&&file.size>15*1024*1024)return msg('#home-payment-msg','حجم فایل باید کمتر از ۱۵ مگابایت باشد');let fileData=null,fileType='',fileName='';if(file){fileData=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});fileType=file.type;fileName=file.name;}const id=$('#home-payment-form').dataset.id||undefined;const prev=id?items.find(x=>x.id===id):null;await V.saveItem({id,kind:'home-payment',month:selectedHomeMonth,paymentType:type,title:PAYMENT_TYPES[type],category:'پرداخت خانه',amount,status:$('#home-payment-status').value,date:$('#home-payment-date').value,note:$('#home-payment-note').value.trim(),fileData:fileData??prev?.fileData??null,fileType:fileType||prev?.fileType||'',fileName:fileName||prev?.fileName||''});$('#dlg-home-payment').close();await reloadItems();renderHomeMonthDialog();toast('پرداخت ذخیره شد');}
+function renderHomeMonthDialog(){const [y,m]=selectedHomeMonth.split('-').map(Number);$('#home-month-heading').textContent=`پرداخت‌های ${JALALI_MONTHS[m-1]} ${fmtNum(y)}`;const rec=items.filter(x=>x.kind==='home-payment'&&x.month===selectedHomeMonth);$('#home-month-summary').textContent=rec.length?`${fmtNum(rec.filter(x=>x.status==='paid').length)} پرداخت‌شده از ${fmtNum(rec.length)} مورد`:'هنوز پرداختی برای این ماه ثبت نشده است.';$('#home-month-records').innerHTML=rec.map(x=>`<div class="home-record"><div><strong>${esc(PAYMENT_TYPES[x.paymentType]||x.title)}</strong><small>${esc(formatThousands(x.amount||'—'))} تومان · ${x.status==='paid'?'پرداخت شده':'پرداخت نشده'}</small></div><div class="home-record-actions"><button class="ghost small" data-home-edit="${esc(x.id)}">ویرایش</button>${x.fileData?`<button class="ghost small" data-home-file="${esc(x.id)}">فایل</button>`:''}<button class="danger small" data-home-delete="${esc(x.id)}">حذف</button></div></div>`).join('');}
+function openHomePayment(rec=null){$('#home-payment-form').reset();$('#home-payment-form').dataset.id=rec?.id||'';$('#home-payment-heading').textContent=rec?'ویرایش پرداخت':'ثبت هزینه ماهانه';$('#home-payment-type').value=rec?.paymentType||'rent';$('#home-payment-amount').value=formatThousands(rec?.amount||'');$('#home-payment-status').value=rec?.status||'unpaid';$('#home-payment-date').value=rec?.date||'';$('#home-payment-note').value=rec?.note||'';$('#home-payment-file').value='';msg('#home-payment-msg','');$('#dlg-home-payment').showModal();}
+async function saveHomePayment(e){e.preventDefault();const type=$('#home-payment-type').value,amount=rawDigits($('#home-payment-amount').value);if(!amount)return msg('#home-payment-msg','مبلغ را وارد کن');const file=$('#home-payment-file').files[0];if(file&&file.size>15*1024*1024)return msg('#home-payment-msg','حجم فایل باید کمتر از ۱۵ مگابایت باشد');let fileData=null,fileType='',fileName='';if(file){fileData=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});fileType=file.type;fileName=file.name;}const id=$('#home-payment-form').dataset.id||undefined;const prev=id?items.find(x=>x.id===id):null;await V.saveItem({id,kind:'home-payment',month:selectedHomeMonth,paymentType:type,title:PAYMENT_TYPES[type],category:'پرداخت خانه',amount,status:$('#home-payment-status').value,date:$('#home-payment-date').value,note:$('#home-payment-note').value.trim(),fileData:fileData??prev?.fileData??null,fileType:fileType||prev?.fileType||'',fileName:fileName||prev?.fileName||''});$('#dlg-home-payment').close();await reloadItems();renderHomeMonthDialog();toast('پرداخت ذخیره شد');}
 function updateDateConverter(){const val=$('#convert-gregorian').value;if(!val)return;const d=dayOf(val);$('#convert-jalali').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);}
 function convertJalaliToGregorian(){const y=+toLatin($('#convert-jy').value),m=+toLatin($('#convert-jm').value),d=+toLatin($('#convert-jd').value);const date=findJalaliDate(y,m,d);$('#convert-greg-result').textContent=date?`میلادی: ${new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long',day:'numeric'}).format(date)}`:'تاریخ شمسی معتبر نیست.';}
 
@@ -193,6 +196,7 @@ function showUnlock(message = '') {
   $('#unlock-input').value = '';
   msg('#unlock-msg', message);
   show('v-unlock');
+  V.hasBiometric().then(enabled=>{const b=$('#unlock-biometric');b.hidden=!enabled;}).catch(()=>{$('#unlock-biometric').hidden=true;});
   $('#unlock-input').focus();
 }
 
@@ -238,6 +242,7 @@ async function enterMain() {
   show('v-main');
   await reloadItems();
   families = await V.listFamilies();
+  updateBrandLogo();
   renderDashboard();
 }
 
@@ -254,11 +259,9 @@ function passesFilter(it) {
 }
 
 function render() {
-  const q = query.trim().toLowerCase();
   const list = items
     .filter((it) => it.kind !== 'home-payment' && it.kind !== 'lease-document')
     .filter(passesFilter)
-    .filter((it) => !q || (it.title || '').toLowerCase().includes(q) || (it.note || '').toLowerCase().includes(q))
     .sort((a, b) => {
       if (!a.expiry && !b.expiry) return (a.title || '').localeCompare(b.title || '');
       if (!a.expiry) return 1;
@@ -336,13 +339,14 @@ async function onItemDelete() {
 
 async function reloadFamilies() {
   families = await V.listFamilies();
+  updateBrandLogo();
   renderFamilies();
   const count=$('#family-count'); if(count) count.textContent=`${fmtNum(families.length)} نفر`;
 }
 
 function renderFamilies() {
   $('#family-list').innerHTML = families.map((p) => `
-    <li><button class="item family-item" data-id="${esc(p.id)}">${p.photo ? `<img class="family-avatar" src="${p.photo}" alt="">` : `<span class="family-avatar family-avatar-empty">${esc((p.name||'?').slice(0,1))}</span>`}<span class="family-main"><span class="t">${esc(p.name)}</span><div class="s">${esc(p.relation || 'سایر')}</div></span><span class="badge ok">مشاهده پروفایل ←</span></button></li>`).join('');
+    <li><button class="item family-item" data-id="${esc(p.id)}">${p.photo ? `<img class="family-avatar" src="${p.photo}" alt="">` : `<span class="family-avatar family-avatar-empty">${esc((p.name||'?').slice(0,1))}</span>`}<span class="family-main"><span class="t">${esc(p.name)}</span><div class="s">${esc(p.relation || 'سایر')}</div></span><span class="family-open-label">مشاهده پروفایل ←</span></button></li>`).join('');
   $('#family-empty').hidden = families.length > 0;
 }
 
@@ -520,6 +524,7 @@ function bind() {
   $('#rec-ok').onclick = onRecOk;
   $('#rec-cancel').onclick = () => { V.cancelStage(); enterMain(); };
   $('#unlock-ok').onclick = onUnlock;
+  $('#unlock-biometric').onclick = async () => { const b=$('#unlock-biometric');b.disabled=true;try{await V.unlockWithBiometric();await enterMain();}catch(e){const m=e.message==='biometric-prf-unsupported'?'اثر انگشت این دستگاه از روش امن موردنیاز مرورگر پشتیبانی نمی‌کند.':e.message==='biometric-unavailable'?'ورود زیست‌سنجی روی این مرورگر یا دستگاه در دسترس نیست.':'احراز هویت اثر انگشت انجام نشد؛ با رمز وارد شو.';msg('#unlock-msg',m);}finally{b.disabled=false;} };
   $('#btn-forgot').onclick = () => { msg('#recover-msg', ''); show('v-recover'); };
   $('#recover-ok').onclick = onRecover;
   $('#recover-back').onclick = () => showUnlock();
@@ -531,6 +536,7 @@ function bind() {
   $('#cal-today').onclick=()=>{calendarDate=new Date();renderCalendar();};
   $('#calendar-days').onclick=(e)=>{const b=e.target.closest('[data-date]');if(!b)return;const d=dayOf(b.dataset.date),key=jalaliKey(d),holiday=OFFICIAL_HOLIDAYS_1405[key];$('#calendar-event').textContent=`${new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long'}).format(d)}${holiday?' · تعطیل رسمی: '+holiday:''}${d.getDay()===5?' · جمعه':''}`;};
   $('#convert-gregorian').onchange=updateDateConverter;$('#convert-to-greg').onclick=convertJalaliToGregorian;
+  $('#home-payment-amount').addEventListener('input',e=>{const el=e.target;const pos=el.selectionStart;const before=el.value.slice(0,pos);const formatted=formatThousands(el.value);el.value=formatted;try{el.setSelectionRange(formatted.length,formatted.length);}catch(_){}});
   $('#home-months').onclick=(e)=>{const b=e.target.closest('[data-home-month]');if(!b)return;selectedHomeMonth=b.dataset.homeMonth;renderHomeMonthDialog();$('#dlg-home-month').showModal();};
   $('#home-month-close').onclick=()=>$('#dlg-home-month').close();$('#home-add-payment').onclick=()=>openHomePayment();$('#home-payment-form').onsubmit=saveHomePayment;$('#home-payment-cancel').onclick=()=>$('#dlg-home-payment').close();
   $('#home-month-records').onclick=async(e)=>{const edit=e.target.closest('[data-home-edit]'),del=e.target.closest('[data-home-delete]'),file=e.target.closest('[data-home-file]');if(edit)openHomePayment(items.find(x=>x.id===edit.dataset.homeEdit));if(file)openHomeFile(file.dataset.homeFile);if(del&&confirm('این پرداخت حذف شود؟')){await V.deleteItem(del.dataset.homeDelete);await reloadItems();renderHomeMonthDialog();}};
@@ -563,7 +569,6 @@ function bind() {
   };
   $('#btn-settings').onclick = openSettings;
   $('#btn-lock').onclick = () => { V.lock(); items = []; showUnlock(); };
-  $('#search').oninput = (e) => { query = e.target.value; render(); };
   $('#chips').onclick = (e) => {
     const b = e.target.closest('.chip');
     if (!b) return;
@@ -583,6 +588,7 @@ function bind() {
 
   $('#st-close').onclick = () => $('#dlg-settings').close();
   $('#st-pin').onclick = () => { $('#dlg-settings').close(); showNewPin('change', true); };
+  $('#st-biometric').onclick = async () => {try{await V.enableBiometric();toast('ورود زیست‌سنجی این دستگاه فعال شد');$('#dlg-settings').close();}catch(e){const m=e.message==='biometric-prf-unsupported'?'این دستگاه/مرورگر از قابلیت امن لازم برای ورود اثر انگشت پشتیبانی نمی‌کند.':'فعال‌سازی اثر انگشت انجام نشد؛ مطمئن شو قفل صفحه و اثر انگشت گوشی فعال است و سایت با HTTPS باز شده.';msg('#settings-msg',m);}};
   $('#st-rec').onclick = async () => {
     try {
       const code = await V.beginRecoveryRegen();

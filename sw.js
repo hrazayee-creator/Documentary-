@@ -1,5 +1,5 @@
 // نسخهٔ کش را با هر انتشار تغییر بده تا کاربران نسخهٔ جدید را بگیرند.
-const CACHE = 'ganjineh-dashboard-v5';
+const CACHE = 'ganjineh-dashboard-v6';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './vault.js',
   './crypto.js', './db.js', './manifest.webmanifest',
